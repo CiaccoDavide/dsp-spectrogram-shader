@@ -1,0 +1,26 @@
+[package]
+name = "spectro_blur"
+description = "Spectrogram motion-blur: a spectral reverb built from image operations on the STFT"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "spectro_blur"
+path = "src/main.rs"
+
+[features]
+default = []
+# panic if process() allocates (debug builds only)
+assert_process_allocs = ["nih_plug/assert_process_allocs"]
+
+[dependencies]
+spectral-core = { path = "../spectral-core" }
+nih_plug = { workspace = true, features = ["standalone"] }
+nih_plug_egui = { workspace = true }
+rtrb = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

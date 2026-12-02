@@ -1,0 +1,24 @@
+//! The look of Spectro Blur, shared by the plugin editor and the live host:
+//! a dark "darkroom / light table" theme, custom knobs, cards, presets, and
+//! the spectrogram as the centrepiece.
+
+pub mod knob;
+pub mod layout;
+pub mod preset_bar;
+pub mod theme;
+pub mod view;
+
+pub use layout::{draw, ParamAccess};
+pub use view::{Palette, SpectrogramView};
+
+use crate::presets::PresetBank;
+
+/// Everything the UI remembers between frames.
+#[derive(Default)]
+pub struct Gui {
+    pub view: SpectrogramView,
+    pub presets: PresetBank,
+    naming: Option<preset_bar::Naming>,
+    /// User preset whose Delete was clicked once and awaits confirmation.
+    confirm_delete: Option<usize>,
+}

@@ -1,0 +1,378 @@
+//! `spectro_blur_live`: play an instrument through Spectro Blur using any input
+//! and output devices, even two separate ones such as the built-in mic and
+//! Bluetooth headphones.
+//!
+//! ```text
+//! spectro_blur_live            # system default devices, pick others in the window
+//! spectro_blur_live --list
+//! spectro_blur_live --input "MacBook Pro Microphone" --output "JBL" [--sample-rate 44100] [--latency-ms 20] [--period 256]
+//! spectro_blur_live --demo guitar --preset Cathedral [--palette Aurora] [--snap 1.5,3] [--mute-first] [--screenshot out.png --after 7]
+//! ```
+
+mod audio;
+mod demo_mode;
+mod shared;
+
+use eframe::egui;
+use shared::Shared;
+use spectro_blur::specs::{self, SPECS};
+use spectro_blur::presets::{self, Preset};
+use spectro_blur::ui::{self, theme, Gui, ParamAccess};
+use spectro_blur::Column;
+use std::sync::atomic::Ordering::Relaxed;
+use std::sync::Arc;
+
+fn usage() -> ! {
+    eprintln!(
+        "usage: spectro_blur_live [--list] [--input NAME] [--output NAME] [--sample-rate HZ] \
+         [--period FRAMES] [--latency-ms MS]\n\
+         \x20      spectro_blur_live --demo guitar|synth|drums [--preset NAME] [--palette NAME] [--snap S,S..] \
+         [--mute-first] [--screenshot PNG] [--after SECONDS]\n\
+         Device names can be partial (case-insensitive). Without them, the system defaults are used."
+    );
+    std::process::exit(2)
+}
+
+/// The device options, the starting Buffer time in ms, and the demo script if any.
+fn parse_args() -> (audio::Options, f32, Option<demo_mode::DemoScript>) {
+    let mut demo: Option<demo_mode::DemoScript> = None;
+    let mut o = audio::Options { input: None, output: None, sample_rate: None, period: None, channels: None };
+    let mut buffer_ms = 20.0;
+    let mut args = std::env::args().skip(1);
+    while let Some(a) = args.next() {
+        let mut val = || args.next().unwrap_or_else(|| usage());
+        match a.as_str() {
+            "--list" | "-l" => {
+                print!("{}", audio::list_devices());
+                std::process::exit(0)
+            }
+            "--input" | "-i" => o.input = Some(val()),
+            "--output" | "-o" => o.output = Some(val()),
+            "--sample-rate" | "-r" => o.sample_rate = Some(val().parse().unwrap_or_else(|_| usage())),
+            "--period" | "-p" => o.period = Some(val().parse().unwrap_or_else(|_| usage())),
+            "--latency-ms" => buffer_ms = val().parse().unwrap_or_else(|_| usage()),
+            "--demo" => demo.get_or_insert_with(Default::default).source = val(),
+            "--preset" => demo.get_or_insert_with(Default::default).preset = Some(val()),
+            "--palette" => demo.get_or_insert_with(Default::default).palette = Some(val()),
+            "--snap" => {
+                demo.get_or_insert_with(Default::default).snapshots =
+                    val().split(',').map(|t| t.trim().parse().unwrap_or_else(|_| usage())).collect()
+            }
+            "--mute-first" => demo.get_or_insert_with(Default::default).mute_first = true,
+            "--screenshot" => demo.get_or_insert_with(Default::default).screenshot = Some(val().into()),
+            "--after" => demo.get_or_insert_with(Default::default).after = val().parse().unwrap_or_else(|_| usage()),
+            _ => usage(),
+        }
+    }
+    if let Some(d) = &mut demo {
+        if d.source.is_empty() {
+            d.source = "guitar".into();
+        }
+        if d.after <= 0.0 {
+            d.after = 6.0;
+        }
+    }
+    (o, buffer_ms, demo)
+}
+
+struct App {
+    shared: Arc<Shared>,
+    rx: rtrb::Consumer<Column>,
+    gui: Gui,
+    /// The CLI options. Device names are replaced as the user picks devices.
+    opts: audio::Options,
+    running: Option<audio::Running>,
+    error: Option<String>,
+    inputs: Vec<String>,
+    outputs: Vec<String>,
+    /// Scripted demo instead of audio devices (see `demo_mode`).
+    demo: Option<demo_mode::DemoScript>,
+    started: std::time::Instant,
+    screenshot_requested: bool,
+}
+
+impl App {
+    fn new(opts: audio::Options, buffer_ms: f32, demo: Option<demo_mode::DemoScript>) -> Self {
+        let (_, rx) = rtrb::RingBuffer::new(1);
+        let shared = Arc::new(Shared::default());
+        shared.buffer_ms.set(buffer_ms);
+        // pick up where the last session left off (a demo starts from its preset instead)
+        if demo.is_none() {
+            if let Some(p) = session_path().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| Preset::from_json(&t).ok()) {
+                shared.load(&p);
+            }
+        }
+        let mut app = Self {
+            shared,
+            rx,
+            gui: Gui::default(),
+            opts,
+            running: None,
+            error: None,
+            inputs: audio::input_names(),
+            outputs: audio::output_names(),
+            demo,
+            started: std::time::Instant::now(),
+            screenshot_requested: false,
+        };
+        match app.demo.clone() {
+            None => app.restart(),
+            Some(script) => app.start_demo(&script),
+        }
+        app
+    }
+
+    fn start_demo(&mut self, script: &demo_mode::DemoScript) {
+        if let Some(name) = &script.preset {
+            match self.gui.presets.find_by_name(name) {
+                Some(slot) => {
+                    if let Some(p) = self.gui.presets.get(slot).cloned() {
+                        self.shared.load(&p);
+                    }
+                    self.gui.presets.current = Some(slot);
+                }
+                None => eprintln!("no preset named '{name}'"),
+            }
+        }
+        if let Some(pal) = script.palette.as_deref().and_then(|n| ui::Palette::ALL.into_iter().find(|p| p.name().eq_ignore_ascii_case(n))) {
+            self.gui.view.set_palette(pal);
+        }
+        let (tx, rx) = rtrb::RingBuffer::new(2048);
+        self.rx = rx;
+        if let Err(e) = demo_mode::start(script, self.shared.clone(), tx) {
+            eprintln!("{e}");
+            self.error = Some(e);
+        }
+    }
+
+    /// (Re)open the audio streams with the devices in `self.opts`.
+    fn restart(&mut self) {
+        // drop the old streams first, so a device is never opened twice
+        self.running = None;
+        self.shared.reset_stats();
+        let (tx, rx) = rtrb::RingBuffer::new(2048);
+        self.rx = rx;
+        match audio::start(&self.opts, self.shared.clone(), tx) {
+            Ok(r) => {
+                println!("Spectro Blur live: {} → {} at {} Hz", r.input_name, r.output_name, r.sample_rate);
+                self.opts.input = Some(r.input_name.clone());
+                self.opts.output = Some(r.output_name.clone());
+                self.opts.channels = Some(r.channels);
+                self.running = Some(r);
+                self.error = None;
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                self.error = Some(e.lines().next().unwrap_or_default().to_string());
+            }
+        }
+    }
+
+    fn status_line(&self) -> String {
+        let sh = &self.shared;
+        let Some(r) = &self.running else {
+            return "no audio".into();
+        };
+        let ms = |s: usize| s as f32 * 1000.0 / r.sample_rate as f32;
+        let (inp, out) = (sh.input_latency_ms.get(), sh.output_latency_ms.get());
+        let buf = ms(sh.target_samples.load(Relaxed));
+        format!(
+            "{} Hz   dry ≈ {:.0} in + {:.0} buffer + {:.0} out = {:.0} ms   wet +{:.1} ms   dsp {:.0}%   glitches {}   drift {}",
+            r.sample_rate,
+            inp,
+            buf,
+            out,
+            inp + buf + out,
+            sh.triggers.wet_delay_ms(),
+            sh.dsp_load.get() * 100.0,
+            sh.underruns.load(Relaxed),
+            sh.drift_skips.load(Relaxed),
+        )
+    }
+}
+
+/// The shared UI reads and writes the lock-free atomics directly.
+struct LiveAccess<'a>(&'a Shared);
+
+impl ParamAccess for LiveAccess<'_> {
+    fn norm(&self, i: usize) -> f32 {
+        specs::to_norm(&SPECS[i], self.0.values[i].get())
+    }
+    fn default_norm(&self, i: usize) -> f32 {
+        specs::to_norm(&SPECS[i], SPECS[i].default)
+    }
+    fn display(&self, i: usize) -> String {
+        specs::format(&SPECS[i], self.0.values[i].get())
+    }
+    fn begin(&self, _: usize) {}
+    fn set_norm(&self, i: usize, v: f32) {
+        self.0.values[i].set(specs::from_norm(&SPECS[i], v));
+    }
+    fn end(&self, _: usize) {}
+    fn fft_index(&self) -> usize {
+        self.0.fft_index.load(Relaxed)
+    }
+    fn set_fft_index(&self, i: usize) {
+        self.0.fft_index.store(i, Relaxed)
+    }
+    fn blend_sum(&self) -> bool {
+        self.0.blend_sum.load(Relaxed)
+    }
+    fn set_blend_sum(&self, v: bool) {
+        self.0.blend_sum.store(v, Relaxed)
+    }
+    fn triggers(&self) -> &spectro_blur::Triggers {
+        &self.0.triggers
+    }
+    fn input_mode(&self) -> spectro_blur::InputMode {
+        spectro_blur::InputMode::from_index(self.0.input_mode.load(Relaxed))
+    }
+    fn set_input_mode(&self, m: spectro_blur::InputMode) {
+        self.0.input_mode.store(m.index(), Relaxed)
+    }
+}
+
+/// A device combo box. Returns the newly picked name, if any.
+fn device_combo(ui: &mut egui::Ui, id: &str, label: &str, current: &str, names: &[String]) -> Option<String> {
+    ui.label(theme::spaced(label, 9.0, theme::DIM, 1.5));
+    let mut picked = None;
+    egui::ComboBox::from_id_salt(id)
+        .width(190.0)
+        .selected_text(egui::RichText::new(current).size(11.0))
+        .show_ui(ui, |ui| {
+            for n in names {
+                if ui.selectable_label(n == current, n).clicked() && n != current {
+                    picked = Some(n.clone());
+                }
+            }
+        });
+    picked
+}
+
+impl eframe::App for App {
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        while let Ok(col) = self.rx.pop() {
+            self.gui.view.push(&col);
+        }
+        let status = self.status_line();
+        let cur_in = self.opts.input.clone().unwrap_or_default();
+        let cur_out = self.opts.output.clone().unwrap_or_default();
+        let mut new_in = None;
+        let mut new_out = None;
+        let mut rescan = false;
+        let mut new_channels = None;
+        let channels = self.running.as_ref().map(|r| (r.input_channel_count, r.channels));
+        let error = self.error.clone();
+        let (inputs, outputs) = (&self.inputs, &self.outputs);
+        let shared = &self.shared;
+        let mut footer = |ui: &mut egui::Ui| {
+            ui.horizontal(|ui| {
+                new_in = device_combo(ui, "in-dev", "in", &cur_in, inputs);
+                ui.add_space(8.0);
+                new_out = device_combo(ui, "out-dev", "out", &cur_out, outputs);
+                if let Some((count, current)) = channels {
+                    ui.add_space(6.0);
+                    ui.label(theme::spaced("ch", 9.0, theme::DIM, 1.5));
+                    egui::ComboBox::from_id_salt("in-ch")
+                        .width(56.0)
+                        .selected_text(egui::RichText::new(audio::channel_label(current)).size(11.0))
+                        .show_ui(ui, |ui| {
+                            for c in audio::channel_choices(count) {
+                                if ui.selectable_label(c == current, audio::channel_label(c)).clicked() && c != current {
+                                    new_channels = Some(c);
+                                }
+                            }
+                        })
+                        .response
+                        .on_hover_text("Input channels: a pair feeds left and right, a single channel feeds both");
+                }
+                rescan = ui.button("↻").on_hover_text("Re-scan audio devices").clicked();
+                ui.add_space(14.0);
+                ui.label(theme::spaced("buffer", 9.0, theme::DIM, 1.5));
+                let mut ms = shared.buffer_ms.get();
+                let slider = egui::Slider::new(&mut ms, audio::BUFFER_MS.0..=audio::BUFFER_MS.1)
+                    .logarithmic(true)
+                    .suffix(" ms")
+                    .fixed_decimals(0);
+                if ui
+                    .add_sized([150.0, 18.0], slider)
+                    .on_hover_text("Safety buffer between the input and output devices. Lower is tighter; raise it if you hear glitches.")
+                    .changed()
+                {
+                    shared.buffer_ms.set(ms);
+                }
+            });
+            let text = match &error {
+                Some(e) => egui::RichText::new(e).font(theme::mono(10.0)).color(theme::ROSE),
+                None => egui::RichText::new(&status).font(theme::mono(10.0)).color(theme::DIM),
+            };
+            ui.label(text);
+        };
+        // a demo looks like the plugin: no device footer
+        let footer: Option<&mut dyn FnMut(&mut egui::Ui)> = if self.demo.is_some() { None } else { Some(&mut footer) };
+        ui::draw(ctx, &LiveAccess(&self.shared), &mut self.gui, footer);
+        if let Some(script) = &self.demo {
+            demo_mode::screenshot_step(ctx, script, self.started, &mut self.screenshot_requested);
+        }
+
+        if rescan {
+            self.inputs = audio::input_names();
+            self.outputs = audio::output_names();
+        }
+        if new_in.is_some() || new_out.is_some() || new_channels.is_some() {
+            if let Some(n) = new_in {
+                self.opts.input = Some(n);
+                // a different device has its own channels
+                self.opts.channels = None;
+            }
+            if let Some(c) = new_channels {
+                self.opts.channels = Some(c);
+            }
+            if let Some(n) = new_out {
+                self.opts.output = Some(n);
+            }
+            self.restart();
+        }
+        ctx.request_repaint();
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        // a demo must not overwrite the user's last session
+        if self.demo.is_some() {
+            return;
+        }
+        if let Some(path) = session_path() {
+            if let Some(dir) = path.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let _ = std::fs::write(path, self.shared.capture().to_json());
+        }
+    }
+}
+
+/// The last session's sound, next to the presets folder.
+fn session_path() -> Option<std::path::PathBuf> {
+    Some(presets::user_dir()?.parent()?.join("live-session.json"))
+}
+
+fn main() {
+    let (opts, buffer_ms, demo) = parse_args();
+    let app = App::new(opts, buffer_ms, demo);
+    let native = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size([1100.0, 780.0])
+            .with_min_inner_size([960.0, 640.0])
+            .with_title("Spectro Blur"),
+        ..Default::default()
+    };
+    if let Err(e) = eframe::run_native(
+        "Spectro Blur",
+        native,
+        Box::new(|cc| {
+            ui::theme::apply(&cc.egui_ctx);
+            Ok(Box::new(app))
+        }),
+    ) {
+        eprintln!("window error: {e}");
+    }
+}

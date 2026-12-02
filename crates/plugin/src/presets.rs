@@ -1,0 +1,462 @@
+//! Presets: a set of factory sounds built into the binary, plus user presets
+//! saved as small JSON files that anyone can read, edit or share.
+//!
+//! A preset stores every parameter by its stable id (`specs::Spec::id`), so
+//! adding a parameter later keeps old files loading. A missing value falls back
+//! to the default, and unknown ids are ignored.
+
+use crate::specs::{self, P, SPECS};
+use serde::{Deserialize, Serialize};
+use spectral_core::FFT_SIZES;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Preset {
+    pub name: String,
+    /// Plain values in `SPECS` order.
+    pub values: Vec<f32>,
+    pub blend_sum: bool,
+    /// Index into `FFT_SIZES`.
+    pub fft_index: usize,
+}
+
+/// The on-disk format.
+#[derive(Serialize, Deserialize)]
+struct PresetFile {
+    name: String,
+    #[serde(default)]
+    blend: String,
+    #[serde(default)]
+    fft: usize,
+    #[serde(default)]
+    params: BTreeMap<String, f32>,
+}
+
+impl Preset {
+    /// Every parameter at its default (the "Init" sound).
+    pub fn init(name: &str) -> Self {
+        Self { name: name.into(), values: SPECS.iter().map(|s| s.default).collect(), blend_sum: false, fft_index: 1 }
+    }
+
+    fn with(mut self, p: P, v: f32) -> Self {
+        let i = specs::index(p);
+        self.values[i] = v.clamp(SPECS[i].min, SPECS[i].max);
+        self
+    }
+
+    fn fft(mut self, size: usize) -> Self {
+        self.fft_index = FFT_SIZES.iter().position(|&n| n == size).unwrap_or(1);
+        self
+    }
+
+    fn sum(mut self) -> Self {
+        self.blend_sum = true;
+        self
+    }
+
+    pub fn get(&self, p: P) -> f32 {
+        self.values[specs::index(p)]
+    }
+
+    /// Engine settings for this sound (stereo input, not bypassed).
+    pub fn settings(&self) -> crate::engine::Settings {
+        let blend = if self.blend_sum { spectral_core::BlendMode::Sum } else { spectral_core::BlendMode::Max };
+        crate::engine::Settings {
+            uniforms: specs::uniforms(|p| self.get(p), blend),
+            fft_index: self.fft_index,
+            mix: self.get(P::Mix),
+            gain_db: self.get(P::Gain),
+            predelay_ms: self.get(P::PreDelay),
+            ..Default::default()
+        }
+    }
+
+    pub fn to_json(&self) -> String {
+        let file = PresetFile {
+            name: self.name.clone(),
+            blend: if self.blend_sum { "sum" } else { "max" }.into(),
+            fft: FFT_SIZES[self.fft_index.min(FFT_SIZES.len() - 1)],
+            params: SPECS.iter().zip(&self.values).map(|(s, &v)| (s.id.to_string(), v)).collect(),
+        };
+        serde_json::to_string_pretty(&file).unwrap_or_default()
+    }
+
+    pub fn from_json(text: &str) -> Result<Self, String> {
+        let f: PresetFile = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        let mut p = Preset::init(f.name.trim());
+        for (i, s) in SPECS.iter().enumerate() {
+            if let Some(&v) = f.params.get(s.id) {
+                if v.is_finite() {
+                    p.values[i] = v.clamp(s.min, s.max);
+                }
+            }
+        }
+        p.blend_sum = f.blend.eq_ignore_ascii_case("sum");
+        p = p.fft(if f.fft == 0 { 1024 } else { f.fft });
+        if p.name.is_empty() {
+            return Err("preset has no name".into());
+        }
+        Ok(p)
+    }
+
+    /// Whether two presets sound the same (names aside).
+    pub fn same_sound(&self, other: &Preset) -> bool {
+        self.blend_sum == other.blend_sum
+            && self.fft_index == other.fft_index
+            && SPECS.iter().zip(self.values.iter().zip(&other.values)).all(|(s, (a, b))| {
+                // knobs move in tiny steps, so allow 0.1 % of the range
+                (a - b).abs() <= (s.max - s.min) * 1e-3
+            })
+    }
+}
+
+/// The built-in sounds, from plain reverbs to the stranger image effects.
+pub fn factory() -> Vec<Preset> {
+    use P::*;
+    vec![
+        Preset::init("Init"),
+        Preset::init("Small Room").with(Decay, 0.8).with(Damping, 0.55).with(Mix, 0.35).with(PreDelay, 3.0),
+        Preset::init("Plate Tail").with(Decay, 2.5).with(Damping, 0.2).with(Mix, 0.4).with(PreDelay, 12.0),
+        Preset::init("Cathedral")
+            .with(Decay, 12.0)
+            .with(Damping, 0.45)
+            .with(Smear, 0.3)
+            .with(Mix, 0.55)
+            .with(PreDelay, 45.0)
+            .fft(2048),
+        Preset::init("Endless Pad")
+            .with(Decay, 30.0)
+            .with(Damping, 0.25)
+            .with(Smear, 0.65)
+            .with(Mix, 0.7)
+            .with(PreDelay, 80.0)
+            .fft(4096),
+        Preset::init("Tape Slap").with(Decay, 0.35).with(Damping, 0.65).with(Mix, 0.45).with(PreDelay, 120.0),
+        Preset::init("Tight Halo")
+            .with(Decay, 1.5)
+            .with(Glow, 0.35)
+            .with(GlowThreshold, -36.0)
+            .with(Mix, 0.4)
+            .with(PreDelay, 1.5)
+            .fft(2048),
+        Preset::init("Shimmer Heaven")
+            .with(Decay, 8.0)
+            .with(Damping, 0.15)
+            .with(Shimmer, 0.55)
+            .with(Glow, 0.3)
+            .with(Mix, 0.5)
+            .with(PreDelay, 30.0)
+            .fft(2048),
+        Preset::init("Rising Smoke").with(Decay, 6.0).with(Glide, 5.0).with(Smear, 0.3).with(Mix, 0.5),
+        Preset::init("Falling Ghosts").with(Decay, 6.0).with(Glide, -8.0).with(Diffusion, 0.6).with(Mix, 0.5),
+        Preset::init("Bloom")
+            .with(Decay, 4.0)
+            .with(Glow, 0.75)
+            .with(GlowThreshold, -42.0)
+            .with(GlowSize, 0.6)
+            .with(Mix, 0.5)
+            .sum(),
+        Preset::init("Crystal Edges")
+            .with(Decay, 2.0)
+            .with(Edges, 0.7)
+            .with(Sharpen, 0.6)
+            .with(Contrast, 0.4)
+            .with(Mix, 0.5),
+        Preset::init("8-bit Ghost")
+            .with(Decay, 2.0)
+            .with(PixelFreq, 12.0)
+            .with(PixelTime, 60.0)
+            .with(Posterize, 0.6)
+            .with(Mix, 0.6),
+        Preset::init("Mirror World").with(Decay, 4.0).with(Mirror, 0.6).with(MirrorHz, 1200.0).with(Mix, 0.5),
+        Preset::init("Seasick")
+            .with(Decay, 5.0)
+            .with(Wobble, 0.6)
+            .with(WobbleHz, 0.3)
+            .with(Warp, 0.2)
+            .with(Mix, 0.55),
+        Preset::init("Frozen Drone")
+            .with(Decay, 5.0)
+            .with(Diffusion, 0.3)
+            .with(SnapMax, 6.0)
+            .with(SnapLevel, 0.0)
+            .with(SnapRelease, 8.0)
+            .with(Mix, 0.6)
+            .fft(4096),
+    ]
+}
+
+/// Where user presets live, per platform.
+pub fn user_dir() -> Option<PathBuf> {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    if cfg!(target_os = "macos") {
+        home.map(|h| h.join("Library/Application Support/Spectro Blur/Presets"))
+    } else if cfg!(target_os = "windows") {
+        std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("Spectro Blur").join("Presets"))
+    } else {
+        std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .or_else(|| home.map(|h| h.join(".config")))
+            .map(|c| c.join("spectro-blur/presets"))
+    }
+}
+
+/// A file name for a preset name: letters, digits, spaces, `-` and `_` only.
+pub fn file_stem(name: &str) -> String {
+    let s: String = name
+        .trim()
+        .chars()
+        .map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' { c } else { '_' })
+        .collect();
+    if s.is_empty() {
+        "preset".into()
+    } else {
+        s
+    }
+}
+
+/// Which preset is selected.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Slot {
+    Factory(usize),
+    User(usize),
+}
+
+/// The factory list, the user folder, and the current selection.
+pub struct PresetBank {
+    pub factory: Vec<Preset>,
+    pub user: Vec<Preset>,
+    dir: Option<PathBuf>,
+    pub current: Option<Slot>,
+    /// The last error, shown in the preset menu.
+    pub error: Option<String>,
+}
+
+impl Default for PresetBank {
+    fn default() -> Self {
+        Self::with_dir(user_dir())
+    }
+}
+
+impl PresetBank {
+    /// A bank whose user presets live in `dir` (`None`: no user presets).
+    pub fn with_dir(dir: Option<PathBuf>) -> Self {
+        let mut b = Self { factory: factory(), user: Vec::new(), dir, current: None, error: None };
+        b.rescan();
+        b
+    }
+
+    pub fn dir(&self) -> Option<&Path> {
+        self.dir.as_deref()
+    }
+
+    /// Reload the user folder, keeping the selection by name.
+    pub fn rescan(&mut self) {
+        let selected = self.selected().map(|p| p.name.clone());
+        let was_user = matches!(self.current, Some(Slot::User(_)));
+        self.user.clear();
+        if let Some(dir) = &self.dir {
+            if let Ok(entries) = std::fs::read_dir(dir) {
+                for e in entries.flatten() {
+                    let path = e.path();
+                    if path.extension().is_some_and(|x| x == "json") {
+                        match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| Preset::from_json(&t)) {
+                            Ok(p) => self.user.push(p),
+                            Err(err) => self.error = Some(format!("{}: {err}", path.display())),
+                        }
+                    }
+                }
+            }
+        }
+        self.user.sort_by_key(|p| p.name.to_lowercase());
+        if was_user {
+            self.current = selected.and_then(|n| self.user.iter().position(|p| p.name == n)).map(Slot::User);
+        }
+    }
+
+    pub fn get(&self, s: Slot) -> Option<&Preset> {
+        match s {
+            Slot::Factory(i) => self.factory.get(i),
+            Slot::User(i) => self.user.get(i),
+        }
+    }
+
+    pub fn selected(&self) -> Option<&Preset> {
+        self.current.and_then(|s| self.get(s))
+    }
+
+    /// Every preset in menu order: factory first, then user.
+    pub fn all(&self) -> Vec<Slot> {
+        (0..self.factory.len()).map(Slot::Factory).chain((0..self.user.len()).map(Slot::User)).collect()
+    }
+
+    /// The preset `step` places after (or before) the current one, wrapping around.
+    pub fn neighbour(&self, step: isize) -> Slot {
+        let all = self.all();
+        let at = self.current.and_then(|c| all.iter().position(|&s| s == c));
+        let len = all.len() as isize;
+        let i = match at {
+            Some(i) => (i as isize + step).rem_euclid(len),
+            None if step >= 0 => 0,
+            None => len - 1,
+        };
+        all[i as usize]
+    }
+
+    /// The first preset that sounds like `sound`, preferring user presets.
+    pub fn find_match(&self, sound: &Preset) -> Option<Slot> {
+        let user = self.user.iter().position(|p| p.same_sound(sound)).map(Slot::User);
+        user.or_else(|| self.factory.iter().position(|p| p.same_sound(sound)).map(Slot::Factory))
+    }
+
+    /// A preset by exact name, preferring user presets.
+    pub fn find_by_name(&self, name: &str) -> Option<Slot> {
+        let user = self.user.iter().position(|p| p.name == name).map(Slot::User);
+        user.or_else(|| self.factory.iter().position(|p| p.name == name).map(Slot::Factory))
+    }
+
+    pub fn name_taken(&self, name: &str) -> bool {
+        let stem = file_stem(name).to_lowercase();
+        self.user.iter().any(|p| file_stem(&p.name).to_lowercase() == stem)
+    }
+
+    fn path_for(&self, name: &str) -> Result<PathBuf, String> {
+        let dir = self.dir.as_ref().ok_or("no preset folder on this system")?;
+        Ok(dir.join(format!("{}.json", file_stem(name))))
+    }
+
+    /// Save `sound` as a user preset called `name`, replacing one with the same name.
+    /// Selects it.
+    pub fn save(&mut self, name: &str, sound: &Preset) -> Result<(), String> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err("give the preset a name".into());
+        }
+        let path = self.path_for(name)?;
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        let p = Preset { name: name.to_string(), ..sound.clone() };
+        std::fs::write(&path, p.to_json()).map_err(|e| e.to_string())?;
+        self.rescan();
+        self.current = self.user.iter().position(|u| u.name == name).map(Slot::User);
+        self.error = None;
+        Ok(())
+    }
+
+    pub fn delete(&mut self, i: usize) -> Result<(), String> {
+        let name = self.user.get(i).ok_or("no such preset")?.name.clone();
+        std::fs::remove_file(self.path_for(&name)?).map_err(|e| e.to_string())?;
+        if self.current == Some(Slot::User(i)) {
+            self.current = None;
+        }
+        self.rescan();
+        Ok(())
+    }
+
+    pub fn rename(&mut self, i: usize, new_name: &str) -> Result<(), String> {
+        let old = self.user.get(i).ok_or("no such preset")?.clone();
+        if file_stem(&old.name).to_lowercase() != file_stem(new_name).to_lowercase() && self.name_taken(new_name) {
+            return Err(format!("'{}' already exists", new_name.trim()));
+        }
+        let was_current = self.current == Some(Slot::User(i));
+        let old_path = self.path_for(&old.name)?;
+        self.save(new_name, &old)?;
+        if self.path_for(new_name)? != old_path {
+            let _ = std::fs::remove_file(old_path);
+        }
+        self.rescan();
+        if was_current || self.current.is_some() {
+            self.current = self.user.iter().position(|u| u.name == new_name.trim()).map(Slot::User);
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("spectro-blur-presets-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+
+    #[test]
+    fn factory_presets_are_valid_and_distinct() {
+        let f = factory();
+        assert!(f.len() >= 12);
+        for (i, a) in f.iter().enumerate() {
+            for (s, &v) in SPECS.iter().zip(&a.values) {
+                assert!(v >= s.min && v <= s.max, "{}: {}", a.name, s.id);
+            }
+            for b in &f[i + 1..] {
+                assert_ne!(a.name, b.name);
+                assert!(!a.same_sound(b), "{} sounds like {}", a.name, b.name);
+            }
+        }
+        assert!(f[0].same_sound(&Preset::init("x")));
+    }
+
+    #[test]
+    fn json_roundtrip_and_tolerance() {
+        let p = factory()[3].clone();
+        let back = Preset::from_json(&p.to_json()).unwrap();
+        assert_eq!(back, p);
+        // unknown ids are ignored, missing ones fall back to defaults, values are clamped
+        let q = Preset::from_json(r#"{"name":"Old","fft":4096,"params":{"decay":999,"bogus":1}}"#).unwrap();
+        assert_eq!(q.get(P::Decay), 30.0);
+        assert_eq!(q.get(P::Mix), specs::spec(P::Mix).default);
+        assert_eq!(FFT_SIZES[q.fft_index], 4096);
+        assert!(Preset::from_json(r#"{"name":"  "}"#).is_err());
+        assert!(Preset::from_json("not json").is_err());
+    }
+
+    #[test]
+    fn save_rename_delete_on_disk() {
+        let dir = temp_dir("crud");
+        let mut b = PresetBank::with_dir(Some(dir.clone()));
+        assert!(b.user.is_empty());
+        let sound = factory()[5].clone();
+        b.save("My Verb", &sound).unwrap();
+        assert_eq!(b.current, Some(Slot::User(0)));
+        assert!(b.selected().unwrap().same_sound(&sound));
+        assert!(b.name_taken("my verb"));
+        // saving the same name again replaces it
+        b.save("My Verb", &Preset::init("x")).unwrap();
+        assert_eq!(b.user.len(), 1);
+        b.save("Another / one", &sound).unwrap();
+        assert_eq!(b.user.len(), 2);
+        let idx = |b: &PresetBank, n: &str| b.user.iter().position(|p| p.name == n).unwrap();
+        assert_eq!(b.find_match(&sound), Some(Slot::User(idx(&b, "Another / one"))));
+        let i = idx(&b, "Another / one");
+        b.rename(i, "Renamed").unwrap();
+        assert_eq!(b.current, Some(Slot::User(idx(&b, "Renamed"))));
+        assert!(b.rename(idx(&b, "Renamed"), "my verb").is_err(), "name clash");
+        let i = b.user.iter().position(|p| p.name == "My Verb").unwrap();
+        b.delete(i).unwrap();
+        assert_eq!(b.user.len(), 1);
+        // a fresh bank sees the same files
+        let fresh = PresetBank::with_dir(Some(dir.clone()));
+        assert_eq!(fresh.user.len(), 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn stepping_wraps_through_factory_then_user() {
+        let mut b = PresetBank::with_dir(None);
+        assert_eq!(b.neighbour(1), Slot::Factory(0));
+        b.current = Some(Slot::Factory(0));
+        assert_eq!(b.neighbour(-1), Slot::Factory(b.factory.len() - 1));
+        assert_eq!(b.neighbour(1), Slot::Factory(1));
+    }
+
+    #[test]
+    fn file_names_are_safe() {
+        assert_eq!(file_stem("a/b:c"), "a_b_c");
+        assert_eq!(file_stem("   "), "preset");
+        assert_eq!(file_stem("Café Hall"), "Café Hall");
+    }
+}

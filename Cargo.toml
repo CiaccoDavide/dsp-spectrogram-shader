@@ -1,0 +1,26 @@
+[workspace]
+resolver = "2"
+members = ["crates/spectral-core", "crates/plugin", "crates/live", "crates/demos", "xtask"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+version = "0.1.0"
+
+[workspace.dependencies]
+nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683" }
+nih_plug_egui = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683" }
+nih_plug_xtask = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[profile.profiling]
+inherits = "release"
+debug = true
+
+# baseview's macOS objc code trips the debug-mode null-pointer checks of recent
+# rustc. Turn them off for it only, so nih-plug's assert_process_allocs still works.
+[profile.dev.package.baseview]
+debug-assertions = false

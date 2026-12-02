@@ -1,0 +1,389 @@
+//! Runs an ordered list of kernels once per STFT hop and keeps the feedback texture.
+
+use crate::frame::SpectralFrame;
+use crate::kernel::{FrameCtx, Kernel, KernelIo, PostKernel, Uniforms};
+use crate::kernels::{decay::Decay, phase::Phase, shift::Shift, smear::Smear};
+use crate::post::{contrast::Contrast, edges::Edges, glow::Glow, pixelate::Pixelate, posterize::Posterize, warp::Warp};
+use crate::snapshot::SnapshotBank;
+use crate::delay::DelayLine;
+use crate::stft::{mode_for, Stft, WindowMode};
+use realfft::num_complex::Complex32;
+
+pub struct SpectralChain {
+    kernels: Vec<Box<dyn Kernel>>,
+    post: Vec<Box<dyn PostKernel>>,
+    snapshots: SnapshotBank,
+    input: SpectralFrame,
+    /// What you hear: the loop output after the post-processing pass.
+    post_frame: SpectralFrame,
+    feedback: SpectralFrame,
+    out: SpectralFrame,
+    sample_rate: f32,
+    fft_size: usize,
+    hop: usize,
+    window_gain: f32,
+    incoherent_scale: f32,
+    frame_index: u64,
+}
+
+/// The default chain: feedback image operations first, then decay and phase.
+pub fn default_kernels() -> Vec<Box<dyn Kernel>> {
+    default_kernels_seeded(0x9E37_79B9)
+}
+
+/// The default post-processing pass. Bloom comes last, as in a renderer.
+pub fn default_post() -> Vec<Box<dyn PostKernel>> {
+    vec![
+        Box::new(Edges::default()),
+        Box::new(Contrast::default()),
+        Box::new(Pixelate::default()),
+        Box::new(Posterize),
+        Box::new(Warp::default()),
+        Box::new(Glow::default()),
+    ]
+}
+
+/// The default chain with a specific random seed for the phase kernel.
+pub fn default_kernels_seeded(seed: u32) -> Vec<Box<dyn Kernel>> {
+    vec![
+        Box::new(Shift::default()),
+        Box::new(Smear::default()),
+        Box::new(Decay),
+        Box::new(Phase::with_seed(seed)),
+    ]
+}
+
+impl SpectralChain {
+    pub fn new(
+        fft_size: usize,
+        hop: usize,
+        window_gain: f32,
+        sample_rate: f32,
+        kernels: Vec<Box<dyn Kernel>>,
+        post: Vec<Box<dyn PostKernel>>,
+    ) -> Self {
+        let bins = fft_size / 2 + 1;
+        let mut s = Self {
+            kernels,
+            post,
+            snapshots: SnapshotBank::default(),
+            input: SpectralFrame::new(bins),
+            post_frame: SpectralFrame::new(bins),
+            feedback: SpectralFrame::new(bins),
+            out: SpectralFrame::new(bins),
+            sample_rate,
+            fft_size,
+            hop,
+            window_gain,
+            incoherent_scale: 1.0,
+            frame_index: 0,
+        };
+        s.reset();
+        s
+    }
+
+    /// Clear the feedback texture and all kernel state. Allocates only the first time.
+    pub fn reset(&mut self) {
+        let bins = self.fft_size / 2 + 1;
+        for k in &mut self.kernels {
+            k.reset(bins);
+        }
+        for p in &mut self.post {
+            p.reset(bins);
+        }
+        self.snapshots.reset(bins);
+        self.input.clear();
+        self.post_frame.clear();
+        self.feedback.clear();
+        self.out.clear();
+        self.frame_index = 0;
+    }
+
+    /// The STFT switched window mode. Rescale the stored image, the kernels and
+    /// the snapshots, so the tail keeps its level and the snapshots their pitch.
+    pub fn reconfigure(&mut self, hop: usize, window_gain: f32, incoherent_scale: f32) {
+        self.incoherent_scale = incoherent_scale;
+        let hop_ratio = hop as f32 / self.hop as f32;
+        let gain_ratio = window_gain / self.window_gain;
+        self.hop = hop;
+        self.window_gain = window_gain;
+        for f in [&mut self.out, &mut self.feedback, &mut self.post_frame] {
+            f.mag.iter_mut().for_each(|m| *m *= gain_ratio);
+        }
+        for k in &mut self.kernels {
+            k.reconfigure(hop_ratio, gain_ratio);
+        }
+        for p in &mut self.post {
+            p.reconfigure(hop_ratio, gain_ratio);
+        }
+        self.snapshots.reconfigure(hop_ratio, gain_ratio);
+    }
+
+    pub fn input(&self) -> &SpectralFrame {
+        &self.input
+    }
+
+    /// Capture a freeze snapshot at the next frame.
+    pub fn request_snapshot(&mut self) {
+        self.snapshots.request_snapshot();
+    }
+
+    /// Fade out every snapshot, starting at the next frame.
+    pub fn request_clear(&mut self) {
+        self.snapshots.request_clear();
+    }
+
+    pub fn snapshot_count(&self) -> usize {
+        self.snapshots.count()
+    }
+
+    /// Release one snapshot by capture age (see [`SnapshotBank::release`]).
+    pub fn release_snapshot(&mut self, age: u64) -> bool {
+        self.snapshots.release(age)
+    }
+
+    /// Mute or unmute one snapshot by capture age (see [`SnapshotBank::set_muted`]).
+    pub fn set_snapshot_muted(&mut self, age: u64, muted: bool) -> bool {
+        self.snapshots.set_muted(age, muted)
+    }
+
+    pub fn snapshots(&self) -> &SnapshotBank {
+        &self.snapshots
+    }
+
+    /// The column you hear: the loop output after post-processing.
+    pub fn output(&self) -> &SpectralFrame {
+        &self.post_frame
+    }
+
+    /// Run every kernel on one column. `spectrum` holds the input and receives the output.
+    pub fn process_spectrum(&mut self, spectrum: &mut [Complex32], uniforms: &Uniforms) {
+        self.input.load(spectrum);
+        // the previous output becomes the feedback texture
+        self.feedback.copy_from(&self.out);
+        // pass-through by default: an empty chain is the identity
+        self.out.copy_from(&self.input);
+        let ctx = FrameCtx {
+            sample_rate: self.sample_rate,
+            fft_size: self.fft_size,
+            hop: self.hop,
+            window_gain: self.window_gain,
+            noise_gain: self.incoherent_scale.powf(uniforms.diffusion.clamp(0.0, 1.0)),
+            frame_index: self.frame_index,
+            uniforms,
+        };
+        for k in &mut self.kernels {
+            k.process(
+                &ctx,
+                KernelIo {
+                    input: &self.input,
+                    feedback: &mut self.feedback,
+                    out: &mut self.out,
+                },
+            );
+        }
+        // snapshots and the post pass are never written back into the feedback texture
+        self.post_frame.copy_from(&self.out);
+        if ctx.noise_gain != 1.0 {
+            // tail bins (where the loop output beat the input, i.e. the decayed feedback
+            // won) are random-phase: keep their level the same in every window mode
+            for k in 0..self.post_frame.bins() {
+                if self.out.mag[k] > self.input.mag[k] {
+                    self.post_frame.mag[k] *= ctx.noise_gain;
+                }
+            }
+        }
+        self.snapshots.process(&ctx, &self.out, &mut self.post_frame);
+        for p in &mut self.post {
+            p.process(&ctx, &self.input, &mut self.post_frame);
+        }
+        self.post_frame.store(spectrum);
+        self.frame_index += 1;
+    }
+}
+
+/// Fade time for muting the wet signal around a window switch, in seconds.
+const SWITCH_FADE_SECONDS: f32 = 0.01;
+
+/// One audio channel: STFT, kernel chain, ISTFT, then the pad delay.
+///
+/// The wet delay is set with [`set_delay`](Self::set_delay). The processor picks
+/// the best window that fits inside it (see [`mode_for`]) and pads the rest
+/// exactly. A window switch mutes the wet signal for ~10 ms on each side, and
+/// the tail and snapshots carry over.
+pub struct SpectralProcessor {
+    stft: Stft,
+    chain: SpectralChain,
+    pad: DelayLine,
+    /// Requested total wet delay in samples, if one was set.
+    target_delay: Option<usize>,
+    pending: Option<WindowMode>,
+    duck: f32,
+    duck_step: f32,
+}
+
+impl SpectralProcessor {
+    /// The full default chain: blur loop plus post-processing. Classic windows,
+    /// with a wet delay of `fft_size`, until [`set_delay`](Self::set_delay) is called.
+    pub fn new(fft_size: usize, sample_rate: f32) -> Self {
+        Self::with_chain(fft_size, sample_rate, default_kernels(), default_post())
+    }
+
+    /// Only the given loop kernels, with no post-processing.
+    pub fn with_kernels(fft_size: usize, sample_rate: f32, kernels: Vec<Box<dyn Kernel>>) -> Self {
+        Self::with_chain(fft_size, sample_rate, kernels, Vec::new())
+    }
+
+    pub fn with_chain(
+        fft_size: usize,
+        sample_rate: f32,
+        kernels: Vec<Box<dyn Kernel>>,
+        post: Vec<Box<dyn PostKernel>>,
+    ) -> Self {
+        let stft = Stft::new(fft_size);
+        let chain = SpectralChain::new(fft_size, stft.hop(), stft.window_gain(), sample_rate, kernels, post);
+        Self {
+            stft,
+            chain,
+            pad: DelayLine::new(sample_rate),
+            target_delay: None,
+            pending: None,
+            duck: 1.0,
+            duck_step: 1.0 / (SWITCH_FADE_SECONDS * sample_rate),
+        }
+    }
+
+    pub fn fft_size(&self) -> usize {
+        self.stft.fft_size()
+    }
+
+    /// Latency of the STFT alone (not counting the pad), in samples.
+    pub fn latency(&self) -> usize {
+        self.stft.latency()
+    }
+
+    pub fn mode(&self) -> WindowMode {
+        self.stft.mode()
+    }
+
+    /// The wet delay this processor is heading for: the requested delay, or the
+    /// shortest possible one if less was requested.
+    pub fn effective_delay(&self) -> usize {
+        let n = self.stft.fft_size();
+        match self.target_delay {
+            Some(d) => d.max(mode_for(d, n).latency(n)),
+            None => self.stft.latency(),
+        }
+    }
+
+    pub fn window_gain(&self) -> f32 {
+        self.stft.window_gain()
+    }
+
+    pub fn hop(&self) -> usize {
+        self.stft.hop()
+    }
+
+    /// Set the total wet delay in samples. A new window mode is applied with a
+    /// short mute. Pad changes glide.
+    pub fn set_delay(&mut self, samples: usize) {
+        if self.target_delay == Some(samples) {
+            return;
+        }
+        self.target_delay = Some(samples);
+        let n = self.stft.fft_size();
+        let mode = mode_for(samples, n);
+        if mode != self.stft.mode() {
+            self.pending = Some(mode);
+        } else {
+            self.pending = None;
+            self.pad.set_target(samples.saturating_sub(mode.latency(n)) as f32);
+        }
+    }
+
+    /// Like [`set_delay`](Self::set_delay), but applied at once with no mute. Use it
+    /// while silent, e.g. right after a reset.
+    pub fn set_delay_now(&mut self, samples: usize) {
+        self.target_delay = Some(samples);
+        let n = self.stft.fft_size();
+        let mode = mode_for(samples, n);
+        self.apply_mode(mode);
+        self.pad.jump(samples.saturating_sub(mode.latency(n)) as f32);
+        self.pending = None;
+        self.duck = 1.0;
+    }
+
+    fn apply_mode(&mut self, mode: WindowMode) {
+        if mode != self.stft.mode() {
+            self.stft.configure(mode);
+            self.chain.reconfigure(self.stft.hop(), self.stft.window_gain(), self.stft.incoherent_scale());
+        }
+    }
+
+    pub fn reset(&mut self) {
+        self.stft.reset();
+        self.chain.reset();
+        self.pad.reset();
+    }
+
+    pub fn request_snapshot(&mut self) {
+        self.chain.request_snapshot();
+    }
+
+    pub fn request_clear(&mut self) {
+        self.chain.request_clear();
+    }
+
+    pub fn snapshot_count(&self) -> usize {
+        self.chain.snapshot_count()
+    }
+
+    pub fn release_snapshot(&mut self, age: u64) -> bool {
+        self.chain.release_snapshot(age)
+    }
+
+    pub fn set_snapshot_muted(&mut self, age: u64, muted: bool) -> bool {
+        self.chain.set_snapshot_muted(age, muted)
+    }
+
+    pub fn snapshots(&self) -> &crate::snapshot::SnapshotBank {
+        self.chain.snapshots()
+    }
+
+    /// Process `buf` in place, writing the wet signal (delayed by `effective_delay()`).
+    /// `on_frame(input, output)` is called after each processed column, e.g. to feed a visualizer.
+    pub fn process_block(
+        &mut self,
+        buf: &mut [f32],
+        uniforms: &Uniforms,
+        on_frame: &mut impl FnMut(&SpectralFrame, &SpectralFrame),
+    ) {
+        for s in buf.iter_mut() {
+            let mut frame_done = false;
+            let chain = &mut self.chain;
+            let y = self.stft.process_sample(*s, &mut |spec| {
+                chain.process_spectrum(spec, uniforms);
+                frame_done = true;
+            });
+            if frame_done {
+                on_frame(chain.input(), chain.output());
+            }
+            *s = self.pad.process(y) * self.duck;
+
+            // mute, switch window, unmute
+            if let Some(mode) = self.pending {
+                self.duck -= self.duck_step;
+                if self.duck <= 0.0 {
+                    self.duck = 0.0;
+                    self.apply_mode(mode);
+                    let n = self.stft.fft_size();
+                    let d = self.target_delay.unwrap_or(n);
+                    self.pad.jump(d.saturating_sub(mode.latency(n)) as f32);
+                    self.pending = None;
+                }
+            } else if self.duck < 1.0 {
+                self.duck = (self.duck + self.duck_step).min(1.0);
+            }
+        }
+    }
+}
