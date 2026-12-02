@@ -1,6 +1,6 @@
 //! State shared between the UI and the audio threads, using only atomics (lock-free).
 
-use spectral_core::BlendMode;
+use spectral_core::{BlendMode, ChainOrder, Uniforms};
 use spectro_blur::presets::Preset;
 use spectro_blur::specs::{self, P, SPECS};
 use spectro_blur::{InputMode, Settings, Triggers};
@@ -29,6 +29,8 @@ pub struct Shared {
     pub fft_index: AtomicUsize,
     /// `InputMode` as an index.
     pub input_mode: AtomicUsize,
+    /// The image-effect order, packed ([`ChainOrder::pack`]).
+    pub chain: AtomicU64,
     pub ui_open: AtomicBool,
     /// Target fill of the elastic buffer, set from the UI.
     pub buffer_ms: AtomicF32,
@@ -53,6 +55,7 @@ impl Default for Shared {
             triggers: Arc::new(Triggers::default()),
             fft_index: AtomicUsize::new(1),
             input_mode: AtomicUsize::new(0),
+            chain: AtomicU64::new(ChainOrder::default().pack()),
             ui_open: AtomicBool::new(true),
             buffer_ms: AtomicF32::new(20.0),
             input_latency_ms: AtomicF32::new(0.0),
@@ -93,6 +96,11 @@ impl Shared {
         }
         self.blend_sum.store(p.blend_sum, Relaxed);
         self.fft_index.store(p.fft_index, Relaxed);
+        self.chain.store(p.chain.pack(), Relaxed);
+    }
+
+    pub fn chain(&self) -> ChainOrder {
+        ChainOrder::unpack(self.chain.load(Relaxed))
     }
 
     /// The current sound.
@@ -103,13 +111,14 @@ impl Shared {
         }
         p.blend_sum = self.blend_sum.load(Relaxed);
         p.fft_index = self.fft_index.load(Relaxed);
+        p.chain = self.chain();
         p
     }
 
     pub fn settings(&self) -> Settings {
         let blend = if self.blend_sum.load(Relaxed) { BlendMode::Sum } else { BlendMode::Max };
         Settings {
-            uniforms: specs::uniforms(|p| self.get(p), blend),
+            uniforms: Uniforms { chain: self.chain(), ..specs::uniforms(|p| self.get(p), blend) },
             fft_index: self.fft_index.load(Relaxed),
             mix: self.get(P::Mix),
             gain_db: self.get(P::Gain),

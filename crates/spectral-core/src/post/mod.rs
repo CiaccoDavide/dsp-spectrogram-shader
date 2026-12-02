@@ -1,10 +1,10 @@
 //! Post-processing kernels: image effects that run *after* the blur loop, like
-//! bloom or sharpening in a game renderer. They shape what you hear but are
-//! never written back into the feedback texture, so none of them can make the
-//! loop run away.
+//! bloom or sharpening in a game renderer. They shape what you hear but are not
+//! written back into the feedback texture, unless [`ChainOrder`](crate::ChainOrder)
+//! places them inside the loop (experimental, behind an energy guard).
 //!
 //! The default order is edges → contrast → pixelate → posterize → warp (mirror/wobble) → glow,
-//! with bloom last, as in a renderer.
+//! with bloom last, as in a renderer; [`ChainOrder`](crate::ChainOrder) can change it.
 
 pub mod contrast;
 pub mod edges;

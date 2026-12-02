@@ -4,6 +4,7 @@ use crate::specs::{self, SPECS};
 use crate::ui::{self, Gui, Palette, ParamAccess};
 use crate::{Blend, BlurParams, Column, FftSize, InputMode, InputParam, Triggers, UiPersist};
 use nih_plug::prelude::*;
+use spectral_core::ChainOrder;
 use nih_plug_egui::create_egui_editor;
 use std::sync::{Arc, Mutex};
 
@@ -69,6 +70,12 @@ impl ParamAccess for PluginAccess<'_> {
         self.setter.set_parameter(p, InputParam::from_index(m.index()));
         self.setter.end_set_parameter(p);
     }
+    fn chain(&self) -> ChainOrder {
+        self.params.persist.chain()
+    }
+    fn set_chain(&self, c: ChainOrder) {
+        self.params.persist.set_chain(c);
+    }
 }
 
 /// Bring the UI in line with state the host restored (preset name, palette).
@@ -77,11 +84,12 @@ fn restore(gui: &mut Gui, ui: &UiPersist) {
         gui.view.set_palette(pal);
     }
     gui.presets.current = ui.preset.as_deref().and_then(|n| gui.presets.find_by_name(n));
+    gui.loop_fx = ui.loop_fx;
 }
 
 /// What the UI wants saved with the project.
 fn persisted(gui: &Gui) -> UiPersist {
-    UiPersist { preset: gui.presets.selected().map(|p| p.name.clone()), palette: gui.view.palette().name().to_string() }
+    UiPersist { preset: gui.presets.selected().map(|p| p.name.clone()), palette: gui.view.palette().name().to_string(), loop_fx: gui.loop_fx }
 }
 
 pub fn create(

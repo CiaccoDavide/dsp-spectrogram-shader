@@ -2,14 +2,15 @@
 //! switches; the Spectrogram and Frozen cards; and two rows of module cards.
 
 use super::knob::Knob;
+use super::chain;
 use super::preset_bar;
 use super::theme::{self, alpha};
 use super::view::Palette;
 use super::Gui;
 use crate::engine::{InputMode, SlotCommand, Triggers};
-use crate::specs::{self, Group, P, SPECS};
+use crate::specs::{self, P, SPECS};
 use nih_plug_egui::egui::{self, pos2, vec2, Color32, CornerRadius, Margin, Rect, Sense, Stroke, StrokeKind, UiBuilder};
-use spectral_core::FFT_SIZES;
+use spectral_core::{ChainOrder, FFT_SIZES};
 
 /// How the UI reads and writes parameters. `i` indexes `specs::SPECS`.
 /// The plugin implements this with nih-plug's `ParamSetter`, the live host with atomics.
@@ -28,29 +29,12 @@ pub trait ParamAccess {
     fn triggers(&self) -> &Triggers;
     fn input_mode(&self) -> InputMode;
     fn set_input_mode(&self, m: InputMode);
+    /// Order of the image effects, which are off, and which run in the loop.
+    fn chain(&self) -> ChainOrder;
+    fn set_chain(&self, c: ChainOrder);
 }
 
-struct Card {
-    title: &'static str,
-    accent: Group,
-    params: &'static [P],
-}
-
-const ROW1: &[Card] = &[
-    Card { title: "Time blur", accent: Group::Blur, params: &[P::Decay, P::Damping, P::Diffusion] },
-    Card { title: "Feedback", accent: Group::Image, params: &[P::Smear, P::Glide, P::Shimmer] },
-    Card { title: "Glow", accent: Group::Glow, params: &[P::Glow, P::GlowThreshold, P::GlowSize] },
-    Card { title: "Freeze", accent: Group::Freeze, params: &[P::SnapMax, P::SnapLevel, P::SnapRelease] },
-];
-const ROW2: &[Card] = &[
-    Card { title: "Shape", accent: Group::Shape, params: &[P::Sharpen, P::Contrast, P::Edges] },
-    Card { title: "Pixel", accent: Group::Pixel, params: &[P::PixelFreq, P::PixelTime, P::Posterize] },
-    Card { title: "Geometry", accent: Group::Geometry, params: &[P::Mirror, P::MirrorHz, P::Warp, P::Wobble, P::WobbleHz] },
-    Card { title: "Output", accent: Group::Output, params: &[P::Mix, P::Gain, P::PreDelay] },
-];
-
-const KNOB: f32 = 44.0;
-const CELL: f32 = 66.0;
+const KNOB: f32 = 42.0;
 /// Card chrome shared by every card: corner radius, padding, title row.
 pub const CARD_RADIUS: u8 = 10;
 const CARD_PAD: f32 = 10.0;
@@ -76,18 +60,8 @@ pub fn draw(ctx: &egui::Context, acc: &impl ParamAccess, gui: &mut Gui, footer: 
     }
 
     egui::TopBottomPanel::bottom("modules")
-        .frame(egui::Frame::new().fill(theme::BG).inner_margin(Margin { left: 18, right: 18, top: 4, bottom: 14 }))
-        .show(ctx, |ui| {
-            for row in [ROW1, ROW2] {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = GAP;
-                    for card in row {
-                        module_card(ui, acc, card);
-                    }
-                });
-                ui.add_space(8.0);
-            }
-        });
+        .frame(egui::Frame::new().fill(theme::BG).inner_margin(Margin { left: 18, right: 18, top: 2, bottom: 12 }))
+        .show(ctx, |ui| chain::modules(ui, acc, gui));
 
     egui::CentralPanel::default()
         .frame(egui::Frame::new().fill(theme::BG).inner_margin(Margin { left: 18, right: 18, top: 14, bottom: 10 }))
@@ -117,7 +91,7 @@ fn card_chrome(p: &egui::Painter, rect: Rect, title: &str, accent: Color32) -> R
     row
 }
 
-fn title_row(p: &egui::Painter, r: Rect, title: &str, accent: Color32) {
+pub(super) fn title_row(p: &egui::Painter, r: Rect, title: &str, accent: Color32) {
     p.circle_filled(pos2(r.left() + 4.0, r.center().y), 6.0, alpha(accent, 0.2));
     p.circle_filled(pos2(r.left() + 4.0, r.center().y), 3.0, accent);
     let t = p.layout_job(theme::spaced(title, 10.0, theme::TEXT, 2.5));
@@ -340,7 +314,7 @@ fn small_chip(ui: &mut egui::Ui, text: &str, selected: bool, accent: Color32) ->
     chip_sized(ui, text, selected, accent, 17.0, 9.5).clicked()
 }
 
-fn small_chip_tip(ui: &mut egui::Ui, text: &str, selected: bool, accent: Color32, tip: &str) -> bool {
+pub(super) fn small_chip_tip(ui: &mut egui::Ui, text: &str, selected: bool, accent: Color32, tip: &str) -> bool {
     chip_sized(ui, text, selected, accent, 17.0, 9.5).on_hover_text(tip).clicked()
 }
 
@@ -361,28 +335,7 @@ fn chip_sized(ui: &mut egui::Ui, text: &str, selected: bool, accent: Color32, h:
     .inner
 }
 
-fn module_card(ui: &mut egui::Ui, acc: &impl ParamAccess, card: &Card) {
-    let accent = theme::accent(card.accent);
-    egui::Frame::new()
-        .fill(theme::CARD)
-        .stroke(Stroke::new(1.0_f32, theme::CARD_BORDER))
-        .corner_radius(CornerRadius::same(CARD_RADIUS))
-        .inner_margin(Margin { left: 10, right: 10, top: 8, bottom: 6 })
-        .show(ui, |ui| {
-            ui.vertical(|ui| {
-                let (r, _) = ui.allocate_exact_size(vec2(CELL * card.params.len() as f32, TITLE_H), Sense::hover());
-                title_row(ui.painter(), r, card.title, accent);
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 0.0;
-                    for &param in card.params {
-                        knob(ui, acc, param, accent);
-                    }
-                });
-            });
-        });
-}
-
-fn knob(ui: &mut egui::Ui, acc: &impl ParamAccess, p: P, accent: Color32) {
+pub(super) fn knob(ui: &mut egui::Ui, acc: &impl ParamAccess, p: P, accent: Color32, cell: f32) {
     let i = specs::index(p);
     let spec = &SPECS[i];
     let center = (spec.min < 0.0 && spec.max > 0.0).then(|| specs::to_norm(spec, 0.0));
@@ -395,7 +348,7 @@ fn knob(ui: &mut egui::Ui, acc: &impl ParamAccess, p: P, accent: Color32) {
         value_text: &value,
         accent,
         diameter: KNOB,
-        cell_width: CELL,
+        cell_width: cell,
     }
     .show(ui);
     if ev.started {
@@ -426,20 +379,30 @@ fn short_name(name: &str) -> &str {
 mod tests {
     use super::*;
 
+    use super::chain::{FEEDBACK, FREEZE, OUTPUT, TIME_BLUR, UNIT_CARDS};
+
     #[test]
     fn every_param_is_on_exactly_one_card() {
+        let cards: Vec<_> = [&FEEDBACK, &TIME_BLUR, &FREEZE, &OUTPUT].into_iter().chain(UNIT_CARDS.iter()).collect();
         for s in SPECS.iter() {
-            let n = ROW1.iter().chain(ROW2).filter(|c| c.params.contains(&s.p)).count();
+            let n = cards.iter().filter(|c| c.params.contains(&s.p)).count();
             assert_eq!(n, 1, "{:?}", s.p);
         }
     }
 
     #[test]
-    fn rows_fit_the_default_width() {
-        for row in [ROW1, ROW2] {
-            let knobs: usize = row.iter().map(|c| c.params.len()).sum();
-            let width = knobs as f32 * CELL + row.len() as f32 * (20.0 + 2.0 + GAP) + 36.0;
-            assert!(width <= 1100.0, "{width}");
-        }
+    fn the_post_chain_fits_the_default_width() {
+        let ctx = egui::Context::default();
+        let _ = ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let cards: f32 = UNIT_CARDS.iter().map(|c| super::chain::card_width(ui, c)).sum();
+                let width = cards + 7.0 * 16.0 + 6.0 + 36.0;
+                assert!(width <= crate::EDITOR_SIZE.0 as f32, "post row {width}");
+                let row1: f32 = [&FEEDBACK, &TIME_BLUR, &FREEZE, &OUTPUT].iter().map(|c| super::chain::card_width(ui, c)).sum();
+                // with Loop FX on, the loop zone gets what is left: room for at least one 2-knob card
+                let spare = crate::EDITOR_SIZE.0 as f32 - 36.0 - row1 - 6.0 * 16.0 - 26.0;
+                assert!(spare >= super::chain::card_width(ui, &UNIT_CARDS[1]), "loop zone {spare}");
+            });
+        });
     }
 }

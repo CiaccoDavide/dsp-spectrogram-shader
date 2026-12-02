@@ -7,7 +7,7 @@
 
 use crate::specs::{self, P, SPECS};
 use serde::{Deserialize, Serialize};
-use spectral_core::FFT_SIZES;
+use spectral_core::{ChainOrder, FFT_SIZES};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -19,6 +19,8 @@ pub struct Preset {
     pub blend_sum: bool,
     /// Index into `FFT_SIZES`.
     pub fft_index: usize,
+    /// Order of the image effects, which are off, and which run in the loop.
+    pub chain: ChainOrder,
 }
 
 /// The on-disk format.
@@ -31,12 +33,46 @@ struct PresetFile {
     fft: usize,
     #[serde(default)]
     params: BTreeMap<String, f32>,
+    #[serde(default)]
+    chain: Option<ChainJson>,
+}
+
+/// A [`ChainOrder`] as readable JSON: unit names in order, plus the names that
+/// are switched off and the names placed inside the loop. Unknown names are
+/// skipped and missing units keep their default place.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct ChainJson {
+    #[serde(default)]
+    pub order: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub off: Vec<String>,
+    #[serde(default, rename = "loop", skip_serializing_if = "Vec::is_empty")]
+    pub in_loop: Vec<String>,
+}
+
+impl ChainJson {
+    pub fn from_order(c: &ChainOrder) -> Self {
+        let names = |mask: u8| c.iter().filter(|id| mask & (1 << id) != 0).map(|id| ChainOrder::name(id).to_string()).collect();
+        Self { order: c.iter().map(|id| ChainOrder::name(id).to_string()).collect(), off: names(c.off), in_loop: names(c.in_loop) }
+    }
+
+    pub fn to_order(&self) -> ChainOrder {
+        let ids = |v: &[String]| v.iter().filter_map(|n| ChainOrder::from_name(n.trim())).collect::<Vec<u8>>();
+        let mut order = [u8::MAX; 6];
+        for (o, id) in order.iter_mut().zip(ids(&self.order)) {
+            *o = id;
+        }
+        let mut c = ChainOrder { order, off: 0, in_loop: 0 }.sanitized();
+        ids(&self.off).into_iter().for_each(|id| c.set_off(id, true));
+        ids(&self.in_loop).into_iter().for_each(|id| c.set_in_loop(id, true));
+        c
+    }
 }
 
 impl Preset {
     /// Every parameter at its default (the "Init" sound).
     pub fn init(name: &str) -> Self {
-        Self { name: name.into(), values: SPECS.iter().map(|s| s.default).collect(), blend_sum: false, fft_index: 1 }
+        Self { name: name.into(), values: SPECS.iter().map(|s| s.default).collect(), blend_sum: false, fft_index: 1, chain: ChainOrder::default() }
     }
 
     fn with(mut self, p: P, v: f32) -> Self {
@@ -55,6 +91,22 @@ impl Preset {
         self
     }
 
+    /// Set the image-effect order by unit name (see [`spectral_core::order::NAMES`]).
+    fn order(mut self, names: &[&str]) -> Self {
+        self.chain = ChainJson { order: names.iter().map(|n| n.to_string()).collect(), ..Default::default() }.to_order();
+        self
+    }
+
+    /// Place these units inside the feedback loop (experimental).
+    fn in_loop(mut self, names: &[&str]) -> Self {
+        for n in names {
+            if let Some(id) = ChainOrder::from_name(n) {
+                self.chain.set_in_loop(id, true);
+            }
+        }
+        self
+    }
+
     pub fn get(&self, p: P) -> f32 {
         self.values[specs::index(p)]
     }
@@ -63,7 +115,7 @@ impl Preset {
     pub fn settings(&self) -> crate::engine::Settings {
         let blend = if self.blend_sum { spectral_core::BlendMode::Sum } else { spectral_core::BlendMode::Max };
         crate::engine::Settings {
-            uniforms: specs::uniforms(|p| self.get(p), blend),
+            uniforms: spectral_core::Uniforms { chain: self.chain, ..specs::uniforms(|p| self.get(p), blend) },
             fft_index: self.fft_index,
             mix: self.get(P::Mix),
             gain_db: self.get(P::Gain),
@@ -78,6 +130,7 @@ impl Preset {
             blend: if self.blend_sum { "sum" } else { "max" }.into(),
             fft: FFT_SIZES[self.fft_index.min(FFT_SIZES.len() - 1)],
             params: SPECS.iter().zip(&self.values).map(|(s, &v)| (s.id.to_string(), v)).collect(),
+            chain: Some(ChainJson::from_order(&self.chain)),
         };
         serde_json::to_string_pretty(&file).unwrap_or_default()
     }
@@ -94,6 +147,7 @@ impl Preset {
         }
         p.blend_sum = f.blend.eq_ignore_ascii_case("sum");
         p = p.fft(if f.fft == 0 { 1024 } else { f.fft });
+        p.chain = f.chain.map(|c| c.to_order()).unwrap_or_default();
         if p.name.is_empty() {
             return Err("preset has no name".into());
         }
@@ -104,6 +158,7 @@ impl Preset {
     pub fn same_sound(&self, other: &Preset) -> bool {
         self.blend_sum == other.blend_sum
             && self.fft_index == other.fft_index
+            && self.chain == other.chain
             && SPECS.iter().zip(self.values.iter().zip(&other.values)).all(|(s, (a, b))| {
                 // knobs move in tiny steps, so allow 0.1 % of the range
                 (a - b).abs() <= (s.max - s.min) * 1e-3
@@ -163,12 +218,16 @@ pub fn factory() -> Vec<Preset> {
             .with(Sharpen, 0.6)
             .with(Contrast, 0.4)
             .with(Mix, 0.5),
+        // glow before the pixels, so the bloom is quantized too
         Preset::init("8-bit Ghost")
             .with(Decay, 2.0)
+            .with(Glow, 0.4)
+            .with(GlowThreshold, -40.0)
             .with(PixelFreq, 12.0)
             .with(PixelTime, 60.0)
             .with(Posterize, 0.6)
-            .with(Mix, 0.6),
+            .with(Mix, 0.6)
+            .order(&["glow", "pixelate", "posterize", "edges", "shape", "geometry"]),
         Preset::init("Mirror World").with(Decay, 4.0).with(Mirror, 0.6).with(MirrorHz, 1200.0).with(Mix, 0.5),
         Preset::init("Seasick")
             .with(Decay, 5.0)
@@ -176,6 +235,91 @@ pub fn factory() -> Vec<Preset> {
             .with(WobbleHz, 0.3)
             .with(Warp, 0.2)
             .with(Mix, 0.55),
+        // experimental: pixels inside the loop, so every repeat of the tail is re-quantized
+        Preset::init("Crystallizing Tail")
+            .with(Decay, 6.0)
+            .with(Damping, 0.2)
+            .with(Diffusion, 0.4)
+            .with(PixelFreq, 10.0)
+            .with(PixelTime, 80.0)
+            .with(Posterize, 0.5)
+            .with(Mix, 0.55)
+            .fft(2048)
+            .in_loop(&["pixelate", "posterize"]),
+        // experimental: warp inside the loop, so each repeat is stretched again (fans out from 1 kHz)
+        Preset::init("Escher Stairs")
+            .with(Decay, 2.5)
+            .with(Damping, 0.3)
+            .with(Diffusion, 0.3)
+            .with(Warp, 0.006)
+            .with(Mix, 0.5)
+            .fft(2048)
+            .in_loop(&["geometry"]),
+        // ---- the chain, reordered ----
+        // edges first, then a wide glow: only the attacks light up, like neon tubes
+        Preset::init("Neon Outline")
+            .with(Decay, 1.8)
+            .with(Edges, 0.75)
+            .with(Glow, 0.7)
+            .with(GlowThreshold, -48.0)
+            .with(GlowSize, 0.55)
+            .with(Mix, 0.5)
+            .order(&["edges", "glow", "shape", "pixelate", "posterize", "geometry"]),
+        // mirror first, then pixelate: the flipped spectrum shatters into blocks
+        Preset::init("Shattered Mirror")
+            .with(Decay, 3.0)
+            .with(Mirror, 0.7)
+            .with(MirrorHz, 900.0)
+            .with(PixelFreq, 8.0)
+            .with(PixelTime, 30.0)
+            .with(Mix, 0.5)
+            .order(&["geometry", "pixelate", "edges", "shape", "posterize", "glow"]),
+        // glow, then contrast: the halo is pulled back into hard, bright points
+        Preset::init("Lens Flare")
+            .with(Decay, 4.0)
+            .with(Damping, 0.2)
+            .with(Glow, 0.8)
+            .with(GlowThreshold, -45.0)
+            .with(GlowSize, 0.8)
+            .with(Contrast, 0.6)
+            .with(Sharpen, 0.4)
+            .with(Mix, 0.5)
+            .fft(2048)
+            .order(&["glow", "shape", "edges", "pixelate", "posterize", "geometry"]),
+        // ---- Loop FX (experimental) ----
+        // mirror on every repeat: the tail keeps folding around 1.5 kHz, filling in mirror-image partials
+        Preset::init("Hall of Mirrors")
+            .with(Decay, 6.0)
+            .with(Damping, 0.2)
+            .with(Diffusion, 0.3)
+            .with(Mirror, 0.35)
+            .with(MirrorHz, 1500.0)
+            .with(Mix, 0.55)
+            .fft(2048)
+            .in_loop(&["geometry"]),
+        // glow on every repeat: partials keep blooming into their neighbours, a breathy choir
+        Preset::init("Halo Choir")
+            .with(Decay, 9.0)
+            .with(Damping, 0.3)
+            .with(Shimmer, 0.2)
+            .with(Glow, 0.6)
+            .with(GlowThreshold, -55.0)
+            .with(GlowSize, 0.25)
+            .with(Mix, 0.6)
+            .fft(2048)
+            .in_loop(&["glow"]),
+        // wobble on every repeat: the tail drifts further each time, like bells under water
+        Preset::init("Underwater Bells")
+            .with(Decay, 5.0)
+            .with(Damping, 0.35)
+            .with(Diffusion, 0.25)
+            .with(Wobble, 0.12)
+            .with(WobbleHz, 0.4)
+            .with(Glow, 0.3)
+            .with(GlowThreshold, -40.0)
+            .with(Mix, 0.55)
+            .fft(2048)
+            .in_loop(&["geometry"]),
         Preset::init("Frozen Drone")
             .with(Decay, 5.0)
             .with(Diffusion, 0.3)
@@ -412,6 +556,24 @@ mod tests {
         assert_eq!(FFT_SIZES[q.fft_index], 4096);
         assert!(Preset::from_json(r#"{"name":"  "}"#).is_err());
         assert!(Preset::from_json("not json").is_err());
+        assert_eq!(q.chain, ChainOrder::default(), "no chain: the default order");
+    }
+
+    #[test]
+    fn chain_order_is_saved_and_loaded_tolerantly() {
+        let p = factory().into_iter().find(|p| p.name == "Crystallizing Tail").unwrap();
+        assert!(p.chain.uses_loop());
+        let back = Preset::from_json(&p.to_json()).unwrap();
+        assert_eq!(back.chain, p.chain);
+        let ghost = factory().into_iter().find(|p| p.name == "8-bit Ghost").unwrap();
+        assert_eq!(Preset::from_json(&ghost.to_json()).unwrap().chain.order[0], spectral_core::order::GLOW);
+        // partial and unknown names: listed ones lead, the rest keep their default order
+        let q = Preset::from_json(r#"{"name":"X","chain":{"order":["glow","kazoo","glow"],"off":["edges"],"loop":["nope"]}}"#).unwrap();
+        assert_eq!(q.chain.order, [5, 0, 1, 2, 3, 4]);
+        assert!(q.chain.is_off(spectral_core::order::EDGES));
+        assert!(!q.chain.uses_loop());
+        // a different order is a different sound
+        assert!(!ghost.same_sound(&Preset { chain: ChainOrder::default(), ..ghost.clone() }));
     }
 
     #[test]

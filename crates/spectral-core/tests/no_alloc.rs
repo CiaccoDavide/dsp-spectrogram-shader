@@ -2,7 +2,7 @@
 
 //! The real-time path (process_block, and reset at an already-allocated size) must never allocate.
 use assert_no_alloc::{assert_no_alloc, AllocDisabler};
-use spectral_core::{BlendMode, SpectralProcessor, Uniforms, FFT_SIZES};
+use spectral_core::{BlendMode, ChainOrder, SpectralProcessor, Uniforms, FFT_SIZES};
 
 #[global_allocator]
 static A: AllocDisabler = AllocDisabler;
@@ -54,6 +54,15 @@ fn process_and_reset_do_not_allocate() {
             }
             p.set_delay_now(150);
             p.process_block(&mut buf, &u, &mut |_, _| {});
+            // reorder, switch off, and move units into and out of the loop
+            for step in 0..6u8 {
+                let mut c = ChainOrder::default();
+                c.move_to(step, 0);
+                c.set_off((step + 1) % 6, true);
+                c.set_in_loop(step, step % 2 == 0);
+                c.set_in_loop((step + 3) % 6, true);
+                p.process_block(&mut buf, &Uniforms { chain: c, ..u }, &mut |_, _| {});
+            }
         });
     }
 }

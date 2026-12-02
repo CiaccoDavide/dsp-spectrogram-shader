@@ -28,6 +28,7 @@ pub fn capture(acc: &impl ParamAccess) -> Preset {
     }
     p.blend_sum = acc.blend_sum();
     p.fft_index = acc.fft_index();
+    p.chain = acc.chain();
     p
 }
 
@@ -40,11 +41,13 @@ pub fn apply(acc: &impl ParamAccess, p: &Preset) {
     }
     acc.set_blend_sum(p.blend_sum);
     acc.set_fft_index(p.fft_index);
+    acc.set_chain(p.chain);
 }
 
 fn load(acc: &impl ParamAccess, gui: &mut Gui, slot: Slot) {
     if let Some(p) = gui.presets.get(slot).cloned() {
         apply(acc, &p);
+        gui.loop_fx |= p.chain.uses_loop();
         gui.presets.current = Some(slot);
     }
 }

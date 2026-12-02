@@ -217,6 +217,7 @@ pub fn uniforms(v: impl Fn(P) -> f32, blend: BlendMode) -> Uniforms {
         warp: v(P::Warp),
         wobble: v(P::Wobble),
         wobble_hz: v(P::WobbleHz),
+        chain: Default::default(),
     }
 }
 

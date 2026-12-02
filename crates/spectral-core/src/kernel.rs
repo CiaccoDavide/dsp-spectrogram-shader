@@ -8,6 +8,7 @@
 //! audio block.
 
 use crate::frame::SpectralFrame;
+use crate::order::ChainOrder;
 
 /// Global per-block parameters, the shader "uniforms".
 #[derive(Clone, Copy, Debug)]
@@ -33,7 +34,7 @@ pub struct Uniforms {
     /// Fade-out time (−60 dB) when snapshots are cleared or replaced, in seconds.
     pub snapshot_release: f32,
 
-    // ---- post-processing pass (runs after the loop, never fed back) ----
+    // ---- post-processing pass (after the loop by default; see `chain`) ----
     /// Bloom amount (0..1): bright peaks bleed a blurred halo into neighbouring bins and frames.
     pub glow: f32,
     /// Bloom threshold in dBFS: only energy above it glows.
@@ -61,6 +62,8 @@ pub struct Uniforms {
     pub wobble: f32,
     /// Wobble speed in Hz.
     pub wobble_hz: f32,
+    /// Order of the post units, which are off, and which run inside the loop.
+    pub chain: ChainOrder,
 }
 
 impl Default for Uniforms {
@@ -90,6 +93,7 @@ impl Default for Uniforms {
             warp: 0.0,
             wobble: 0.0,
             wobble_hz: 0.5,
+            chain: ChainOrder::default(),
         }
     }
 }

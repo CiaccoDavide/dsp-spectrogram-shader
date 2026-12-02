@@ -48,38 +48,96 @@ Spectro Blur began as that question and became an instrument. It turns your audi
 
 ## Listen
 
-Every sample below is a synthesized source (no third-party audio) played through the real engine with one of the factory presets, exactly as the plugin would process it. The images are spectrograms of the result, on a log frequency axis from 30 Hz to 18 kHz over 10 seconds. Click a name to open the MP3. On GitHub, use the file view's *View raw* or download button to play it.
+Every factory preset is below. Each sample is a synthesized source (no third-party audio) played through the real engine with that preset, exactly as the plugin would process it. The images are spectrograms of the result, on a log frequency axis from 30 Hz to 18 kHz over 10 seconds. Click a name to open the MP3. On GitHub, use the file view's *View raw* or download button to play it.
 
 Regenerate all of them with `cargo run --release -p spectro_blur_demos` (see [Development](#development)).
 
-### Fingerpicked guitar
+### The dry sources
 
-| | Spectrogram | |
-|---|---|---|
-| **Dry** | <img src="docs/media/guitar-dry.png" width="480"> | [▶ guitar-dry.mp3](docs/media/guitar-dry.mp3) |
-| **Small Room**: a short, damped decay | <img src="docs/media/guitar-small-room.png" width="480"> | [▶ guitar-small-room.mp3](docs/media/guitar-small-room.mp3) |
-| **Cathedral**: a 12 s tail with smear | <img src="docs/media/guitar-cathedral.png" width="480"> | [▶ guitar-cathedral.mp3](docs/media/guitar-cathedral.mp3) |
-| **Shimmer Heaven**: an octave-up ghost and glow | <img src="docs/media/guitar-shimmer.png" width="480"> | [▶ guitar-shimmer.mp3](docs/media/guitar-shimmer.mp3) |
-| **Frozen Drone**: three snapshots taken during the arpeggio | <img src="docs/media/guitar-frozen.png" width="480"> | [▶ guitar-frozen.mp3](docs/media/guitar-frozen.mp3) |
+The three instruments every preset is played on, unprocessed.
 
-### Synth stabs
+| Preset | Sound | Chain | Spectrogram | Listen |
+|---|---|---|---|---|
+| **Guitar** | A fingerpicked Am–F–C–G arpeggio and a strum (Karplus-Strong) | — | <img src="docs/media/guitar-dry.png" width="420"> | [▶ guitar-dry.mp3](docs/media/guitar-dry.mp3) |
+| **Synth** | Three detuned-saw chord stabs through a closing filter | — | <img src="docs/media/synth-dry.png" width="420"> | [▶ synth-dry.mp3](docs/media/synth-dry.mp3) |
+| **Drums** | Two bars of kick, snare and hats at 100 BPM | — | <img src="docs/media/drums-dry.png" width="420"> | [▶ drums-dry.mp3](docs/media/drums-dry.mp3) |
 
-| | Spectrogram | |
-|---|---|---|
-| **Dry** | <img src="docs/media/synth-dry.png" width="480"> | [▶ synth-dry.mp3](docs/media/synth-dry.mp3) |
-| **Endless Pad**: a 30 s decay with heavy smear | <img src="docs/media/synth-endless-pad.png" width="480"> | [▶ synth-endless-pad.mp3](docs/media/synth-endless-pad.mp3) |
-| **Bloom**: a glow halo in Sum blend mode | <img src="docs/media/synth-bloom.png" width="480"> | [▶ synth-bloom.mp3](docs/media/synth-bloom.mp3) |
-| **Rising Smoke**: the tail glides upward | <img src="docs/media/synth-rising-smoke.png" width="480"> | [▶ synth-rising-smoke.mp3](docs/media/synth-rising-smoke.mp3) |
+### Reverbs
 
-### Drum loop
+Plain spectral reverbs: the time blur alone, from a small room to an endless pad.
 
-| | Spectrogram | |
-|---|---|---|
-| **Dry** | <img src="docs/media/drums-dry.png" width="480"> | [▶ drums-dry.mp3](docs/media/drums-dry.mp3) |
-| **Tape Slap**: a 120 ms slapback with a short tail | <img src="docs/media/drums-tape-slap.png" width="480"> | [▶ drums-tape-slap.mp3](docs/media/drums-tape-slap.mp3) |
-| **8-bit Ghost**: pixelated and posterized | <img src="docs/media/drums-8bit-ghost.png" width="480"> | [▶ drums-8bit-ghost.mp3](docs/media/drums-8bit-ghost.mp3) |
-| **Crystal Edges**: edge detection, sharpen and contrast | <img src="docs/media/drums-crystal-edges.png" width="480"> | [▶ drums-crystal-edges.mp3](docs/media/drums-crystal-edges.mp3) |
-| **Mirror World**: the spectrum flipped around 1.2 kHz | <img src="docs/media/drums-mirror-world.png" width="480"> | [▶ drums-mirror-world.mp3](docs/media/drums-mirror-world.mp3) |
+| Preset | Sound | Chain | Spectrogram | Listen |
+|---|---|---|---|---|
+| **Init** | Every control at its default: a 3 s diffuse tail | default | <img src="docs/media/guitar-init.png" width="420"> | [▶ guitar-init.mp3](docs/media/guitar-init.mp3) |
+| **Small Room** | A short, damped decay | default | <img src="docs/media/guitar-small-room.png" width="420"> | [▶ guitar-small-room.mp3](docs/media/guitar-small-room.mp3) |
+| **Plate Tail** | A bright 2.5 s plate with a little pre-delay | default | <img src="docs/media/drums-plate-tail.png" width="420"> | [▶ drums-plate-tail.mp3](docs/media/drums-plate-tail.mp3) |
+| **Cathedral** | A 12 s tail with smear and 45 ms pre-delay | default | <img src="docs/media/guitar-cathedral.png" width="420"> | [▶ guitar-cathedral.mp3](docs/media/guitar-cathedral.mp3) |
+| **Endless Pad** | A 30 s decay with heavy smear: everything becomes a pad | default | <img src="docs/media/synth-endless-pad.png" width="420"> | [▶ synth-endless-pad.mp3](docs/media/synth-endless-pad.mp3) |
+| **Tape Slap** | A 120 ms slapback with a short tail | default | <img src="docs/media/drums-tape-slap.png" width="420"> | [▶ drums-tape-slap.mp3](docs/media/drums-tape-slap.mp3) |
+
+### Motion
+
+The feedback loop moves the tail in pitch.
+
+| Preset | Sound | Chain | Spectrogram | Listen |
+|---|---|---|---|---|
+| **Shimmer Heaven** | An octave-up ghost climbing out of the tail, with glow | default | <img src="docs/media/guitar-shimmer.png" width="420"> | [▶ guitar-shimmer.mp3](docs/media/guitar-shimmer.mp3) |
+| **Rising Smoke** | The tail glides upward at 5 semitones per second | default | <img src="docs/media/synth-rising-smoke.png" width="420"> | [▶ synth-rising-smoke.mp3](docs/media/synth-rising-smoke.mp3) |
+| **Falling Ghosts** | The tail sinks while it fades | default | <img src="docs/media/synth-falling-ghosts.png" width="420"> | [▶ synth-falling-ghosts.mp3](docs/media/synth-falling-ghosts.mp3) |
+| **Seasick** | Warp plus a slow wobble: a watery, detuned tail | default | <img src="docs/media/guitar-seasick.png" width="420"> | [▶ guitar-seasick.mp3](docs/media/guitar-seasick.mp3) |
+
+### Image effects
+
+The post-processing pass in its default order.
+
+| Preset | Sound | Chain | Spectrogram | Listen |
+|---|---|---|---|---|
+| **Tight Halo** | A short decay where loud partials bloom | default | <img src="docs/media/guitar-tight-halo.png" width="420"> | [▶ guitar-tight-halo.mp3](docs/media/guitar-tight-halo.mp3) |
+| **Bloom** | A big glow halo in Sum blend mode | default | <img src="docs/media/synth-bloom.png" width="420"> | [▶ synth-bloom.mp3](docs/media/synth-bloom.mp3) |
+| **Crystal Edges** | Edge detection, sharpen and contrast: only the attacks ring | default | <img src="docs/media/drums-crystal-edges.png" width="420"> | [▶ drums-crystal-edges.mp3](docs/media/drums-crystal-edges.mp3) |
+| **Mirror World** | The spectrum flipped around 1.2 kHz | default | <img src="docs/media/drums-mirror-world.png" width="420"> | [▶ drums-mirror-world.mp3](docs/media/drums-mirror-world.mp3) |
+
+### Reordered chains
+
+The same effects in a different order sound different. These presets move cards in the image-FX row.
+
+| Preset | Sound | Chain | Spectrogram | Listen |
+|---|---|---|---|---|
+| **8-bit Ghost** | The halo is pixelated and posterized with everything else | Glow ▸ Pixelate ▸ Posterize | <img src="docs/media/drums-8bit-ghost.png" width="420"> | [▶ drums-8bit-ghost.mp3](docs/media/drums-8bit-ghost.mp3) |
+| **Neon Outline** | Only the attacks survive edge detection, and then they glow like neon tubes | Edges ▸ Glow | <img src="docs/media/drums-neon-outline.png" width="420"> | [▶ drums-neon-outline.mp3](docs/media/drums-neon-outline.mp3) |
+| **Shattered Mirror** | The mirrored spectrum is broken into blocks | Geometry ▸ Pixelate | <img src="docs/media/drums-shattered-mirror.png" width="420"> | [▶ drums-shattered-mirror.mp3](docs/media/drums-shattered-mirror.mp3) |
+| **Lens Flare** | A wide glow pulled back into hard, bright points by contrast | Glow ▸ Shape | <img src="docs/media/synth-lens-flare.png" width="420"> | [▶ synth-lens-flare.mp3](docs/media/synth-lens-flare.mp3) |
+
+### Loop FX (experimental)
+
+These effects sit inside the feedback loop, so they act again on every repeat of the tail.
+
+| Preset | Sound | Chain | Spectrogram | Listen |
+|---|---|---|---|---|
+| **Crystallizing Tail** | Every repeat is re-pixelated and re-quantized | ↺ Pixelate ▸ Posterize | <img src="docs/media/synth-crystallizing-tail.png" width="420"> | [▶ synth-crystallizing-tail.mp3](docs/media/synth-crystallizing-tail.mp3) |
+| **Escher Stairs** | Each repeat is warped again and fans further out from 1 kHz | ↺ Geometry | <img src="docs/media/guitar-escher-stairs.png" width="420"> | [▶ guitar-escher-stairs.mp3](docs/media/guitar-escher-stairs.mp3) |
+| **Hall of Mirrors** | The tail folds around 1.5 kHz on every repeat, filling in mirror-image partials | ↺ Geometry | <img src="docs/media/guitar-hall-of-mirrors.png" width="420"> | [▶ guitar-hall-of-mirrors.mp3](docs/media/guitar-hall-of-mirrors.mp3) |
+| **Halo Choir** | Partials keep blooming into their neighbours: a breathy choir | ↺ Glow | <img src="docs/media/synth-halo-choir.png" width="420"> | [▶ synth-halo-choir.mp3](docs/media/synth-halo-choir.mp3) |
+| **Underwater Bells** | The tail wobbles a little more on every repeat | ↺ Geometry, then Glow | <img src="docs/media/guitar-underwater-bells.png" width="420"> | [▶ guitar-underwater-bells.mp3](docs/media/guitar-underwater-bells.mp3) |
+
+### Freeze
+
+| Preset | Sound | Chain | Spectrogram | Listen |
+|---|---|---|---|---|
+| **Frozen Drone** | Three snapshots taken during the arpeggio keep ringing under the live tail | default | <img src="docs/media/guitar-frozen.png" width="420"> | [▶ guitar-frozen.mp3](docs/media/guitar-frozen.mp3) |
+
+In the **Chain** column, *default* means Edges ▸ Shape ▸ Pixelate ▸ Posterize ▸ Geometry ▸ Glow, and ↺ marks effects placed inside the feedback loop. Only the effects that are switched on are listed.
+
+### On screen
+
+<p align="center">
+<img src="docs/media/screenshot-neon.png" alt="Neon Outline on the drum loop: Edges moved before Glow" width="49%">
+<img src="docs/media/screenshot-choir.png" alt="Halo Choir on synth stabs: Glow placed inside the feedback loop" width="49%">
+</p>
+<p align="center">
+<img src="docs/media/screenshot-shatter.png" alt="Shattered Mirror on the drum loop: Geometry moved to the front" width="49%">
+<img src="docs/media/screenshot-mirrors.png" alt="Hall of Mirrors on guitar: Geometry inside the feedback loop" width="49%">
+</p>
 
 ## Features
 
@@ -87,7 +145,10 @@ Regenerate all of them with `cargo run --release -p spectro_blur_demos` (see [De
   - Time-axis blur with a true RT60 and frequency-dependent damping.
   - Phase diffusion, from metallic to smooth.
   - Smear, pitch glide and shimmer inside the feedback loop.
-- **Image effects as sound effects.** Glow / bloom, sharpen and contrast, edge detection, pixelate in time and frequency, posterize, mirror, warp and wobble, applied after the loop like a post-processing pass.
+- **Image effects as sound effects.**
+  - Glow / bloom, sharpen and contrast, edge detection, pixelate in time and frequency, posterize, mirror, warp and wobble, applied after the loop like a post-processing pass.
+  - **Your order**: drag the effect cards to reorder them, and switch each one on or off.
+  - **Loop FX** (experimental): drop an effect *inside* the feedback loop, so it acts again on every repeat of the tail.
 - **Freeze snapshots.**
   - Capture the current image as a layer that sustains forever while the effect keeps running on your live playing.
   - Up to 8 layers. Mute, unmute or release them one at a time; each fades in and out smoothly.
@@ -96,7 +157,7 @@ Regenerate all of them with `cargo run --release -p spectro_blur_demos` (see [De
   - The wet path uses low-delay asymmetric STFT windows, down to 1.3 ms, with a gliding **Pre-delay** from 1 to 500 ms.
 - **Stereo or mono.** Use left, right, both, or a forced mono sum as the source. The output is always a wide stereo tail.
 - **Presets.**
-  - 16 factory sounds; save, rename and delete your own.
+  - 24 factory sounds, including reordered chains and Loop FX; save, rename and delete your own.
   - Plain JSON files that are easy to share, and stay compatible as parameters are added.
 - **A plugin and a standalone app.**
   - VST3 and CLAP for Ableton Live, Bitwig, Reaper, Studio One, Cubase and more, with tail reporting, bypass, automation and MIDI-triggered freezes.
@@ -192,11 +253,20 @@ The install script moves any previous version into a dated backup folder first. 
   - Held snapshots glow, muted ones are dashed ghosts, and released ones dim as they fade.
   - **Click** a tile to mute or unmute it, its **✕** releases just that snapshot, and **right-click** opens a menu.
   - **Snapshot** captures the current image and **Clear all** releases everything.
-- **Modules**: knobs grouped by stage. Drag vertically to turn (hold Shift for fine control), scroll to nudge, double-click to reset.
+- **Modules**, laid out as the signal chain they control:
+  - **Row 1, the feedback loop**: Feedback ▸ Time blur ▸ ↺, then Freeze, with Output on the right.
+  - **Row 2, the image effects**: one card per effect, in the order they run. Drag a card by its title to reorder; the accent bar shows where it will land.
+  - **⏻** on a card switches that effect off (the knobs keep their values). Right-click a title for Move left / right, Switch off, and Reset effect order.
+  - **Loop FX** (top right, experimental) opens a drop zone inside the loop bracket. Effects dropped there run on the fed-back tail.
+  - Knobs: drag vertically to turn (hold Shift for fine control), scroll to nudge, double-click to reset.
+
+<p align="center">
+<img src="docs/media/screenshot-loop.png" alt="Crystallizing Tail: Pixelate and Posterize dropped inside the feedback loop" width="70%">
+</p>
 
 ### Presets
 
-The menu lists 16 factory presets: Init, Small Room, Plate Tail, Cathedral, Endless Pad, Tape Slap, Tight Halo, Shimmer Heaven, Rising Smoke, Falling Ghosts, Bloom, Crystal Edges, 8-bit Ghost, Mirror World, Seasick and Frozen Drone. Your own presets are listed below them.
+The menu lists 24 factory presets, all of them shown with audio under [Listen](#listen). Your own presets are listed below them.
 
 - **Saving**: **Save** stores the current sound as a new preset. If you've changed one of *your* presets, it overwrites that one; an amber dot next to the name marks unsaved changes.
 - **Managing**: the menu can also rename, delete (click twice to confirm), open the folder and rescan it.
@@ -204,6 +274,7 @@ The menu lists 16 factory presets: Init, Small Room, Plate Tail, Cathedral, Endl
   - macOS: `~/Library/Application Support/Spectro Blur/Presets`
   - Windows: `%APPDATA%\Spectro Blur\Presets`
   - Linux: `~/.config/spectro-blur/presets`
+- **Effect order**: a preset also stores the image-effect order, which effects are off and which sit in the loop, as readable names (`"chain": {"order": ["glow", "pixelate", …], "off": [], "loop": []}`).
 - **Compatibility**: unknown IDs are ignored, missing ones use the default, and out-of-range values are clamped. Old presets keep loading as parameters are added.
 
 ## Controls
@@ -216,22 +287,22 @@ The menu lists 16 factory presets: Init, Small Room, Plate Tail, Cathedral, Endl
 | **Feedback** | Smear | 0–100% (0%) | Blurs the tail across frequency on every pass: chorus, then noise |
 | | Glide | ±24 st/s (0) | Diagonal blur: the tail drifts up or down in pitch |
 | | Shimmer | 0–100% (0%) | Feeds an octave-up copy back into the tail |
-| **Glow** | Glow | 0–100% (0%) | Bloom: loud partials grow a soft halo in time and frequency |
-| | Threshold | −80–0 dB (−30) | Only partials above this level glow |
-| | Size | 0–100% (30%) | Halo spread |
 | **Freeze** | Max | 1–8 (4) | Snapshots held at once; taking one more releases the oldest |
 | | Level | −30–+6 dB (−3) | Snapshot layer level |
 | | Release | 0.1–20 s (3 s) | Fade-out time when a snapshot is released or cleared |
+| **Edges** | Edges | 0–100% (0%) | Keeps only what changes: attacks and transitions |
 | **Shape** | Sharpen | 0–100% (0%) | Unsharp mask across frequency: more tonal and focused |
 | | Contrast | ±1 (0) | Expands (+) or flattens (−) the spectrum's dynamics |
-| | Edges | 0–100% (0%) | Keeps only what changes: attacks and transitions |
-| **Pixel** | Pixel freq | 1–64 bins (1) | Groups bins into blocks: vocoder-like steps |
+| **Pixelate** | Pixel freq | 1–64 bins (1) | Groups bins into blocks: vocoder-like steps |
 | | Pixel time | 0–400 ms (0) | Holds each column for this long: stutter |
-| | Posterize | 0–100% (0%) | Quantizes levels: spectral bitcrush |
+| **Posterize** | Posterize | 0–100% (0%) | Quantizes levels: spectral bitcrush |
 | **Geometry** | Mirror | 0–100% (0%) | Blends in the spectrum flipped around the pivot |
 | | Mirror pivot | 100 Hz–8 kHz (1 kHz) | Centre of the flip |
 | | Warp | ±1 (0) | Stretches the frequency axis: bell-like, inharmonic |
 | | Wobble / Rate | 0–100% (0%) / 0.05–8 Hz (0.5) | Slow, watery motion of the frequency axis |
+| **Glow** | Glow | 0–100% (0%) | Bloom: loud partials grow a soft halo in time and frequency |
+| | Threshold | −80–0 dB (−30) | Only partials above this level glow |
+| | Size | 0–100% (30%) | Halo spread |
 | **Output** | Mix | 0–100% (50%) | Dry/wet. 50% is both at full level |
 | | Output | −30–+12 dB (0) | Output gain |
 | | Pre-delay | 1–500 ms (3 ms) | Wet delay. Short values use low-delay windows; see [Latency](#latency) |
@@ -239,24 +310,36 @@ The menu lists 16 factory presets: Init, Small Room, Plate Tail, Cathedral, Endl
 | | Blend | Max / Sum | How the input combines with the tail |
 | **Input strip** | Input | Stereo / L / R / Sum | Which channels feed the effect |
 
+The image effects (Edges to Glow) are listed in their default order; drag the cards to change it. The order is saved in presets and with the DAW project, but it isn't an automatable parameter.
+
 ## How it works
 
 ```
 in ──┬───────────────────────────────────────────────────────── dry ──────────────┐
      │                                                                            (+)── out
-     └─ STFT ─▶ [ Shift ▶ Smear ▶ Decay ▶ Phase ] ─▶ Snapshots ─▶ Post FX ─▶ ISTFT ─▶ pre-delay ── wet ┘
-                   ▲                             │
-                   └──── feedback texture ───────┘   (the previous output column)
+     └─ STFT ─▶ [ Shift ▶ Smear ▶ Decay ▶ Phase ▶ (Loop FX) ] ─▶ Snapshots ─▶ Image FX ─▶ ISTFT ─▶ pre-delay ── wet ┘
+                   ▲                                         │
+                   └──────────── feedback texture ───────────┘   (the previous output column)
+
+Image FX, default order:  Edges ▶ Shape ▶ Pixelate ▶ Posterize ▶ Geometry ▶ Glow   (drag to reorder)
 ```
+
+The order every column goes through:
+1. **The feedback loop**: Shift (Glide, Shimmer) ▸ Smear ▸ Decay (RT60, Damping, Max/Sum blend with the input) ▸ Phase (Diffusion), then any effects you placed in the loop.
+2. **Snapshots** are added on top. They never feed back into the tail.
+3. **Image FX**, in the order of the cards: by default Edges ▸ Shape (Sharpen, Contrast) ▸ Pixelate ▸ Posterize ▸ Geometry (Mirror, Warp, Wobble) ▸ Glow, so bloom comes last as in a renderer.
+4. Back to audio, then Pre-delay, Mix and Output.
 
 **Kernels as shaders.** Each STFT hop produces one column of the image.
 - The kernels in [`crates/spectral-core/src/kernels`](crates/spectral-core/src/kernels) work like fragment shaders. Each one reads the input column and the *feedback texture* (the previous output column) and writes the next column.
 - The decay kernel multiplies each bin by `g = 10^(−3·hop / (RT60·fs))` every frame, the per-hop gain that makes a 60 dB fall take exactly RT60 seconds. It then blends the input in with *Max* or *Sum*.
 - Phase comes from a phase vocoder: each bin advances at its measured frequency, plus random jitter scaled by Diffusion.
 
-**Post FX.** The effects in [`post/`](crates/spectral-core/src/post) run after the loop, like bloom in a game renderer. They shape what you hear but never feed back into the tail, so a strong glow can't run away.
+**Image FX.** The effects in [`post/`](crates/spectral-core/src/post) run after the loop, like post-processing in a game renderer. They shape what you hear but don't feed back into the tail.
+- Their order is a [`ChainOrder`](crates/spectral-core/src/order.rs): a permutation plus "off" and "in loop" bitmasks, packed into one `u64` so the UI hands it to the audio thread through an atomic. Order matters: glow before pixelate quantizes the halo too, and pixelate before glow keeps it soft.
+- **Loop FX (experimental).** An effect placed in the loop runs on the output that becomes the next frame's feedback, so it compounds on every repeat: pixelate crystallizes the tail, warp makes it fan out like a second shimmer. Glow, edges and contrast can add energy, so an energy guard scales the loop back to its energy before those effects. That way the Decay kernel's RT60 still bounds the tail and nothing runs away. An effect that changes sides starts with cleared state. Effects that boost peaks (Shape's sharpen and contrast) compound on every frame inside the loop, so even small amounts quickly narrow the tail to a few partials; effects that move or quantize energy (Geometry, Pixelate, Posterize, Glow) are the musical ones there.
 
-**Snapshots.** A snapshot stores a column's magnitudes and each bin's true phase advance. It then resynthesizes that column on every frame, so it rings at the right pitch indefinitely. Snapshots enter after the loop and before Post FX, so glow, warp and the rest affect them too.
+**Snapshots.** A snapshot stores a column's magnitudes and each bin's true phase advance. It then resynthesizes that column on every frame, so it rings at the right pitch indefinitely. Snapshots enter after the loop and before the image FX, so glow, warp and the rest affect them too.
 
 **Time is always in seconds.**
 - Every time-dependent operation is normalized to a reference frame of 256 samples at 48 kHz: decay, smear, glide, glow, pixel hold, edge memory and fades.
@@ -346,6 +429,7 @@ crates/
     src/chain.rs       kernel chain, feedback texture, SpectralProcessor (pre-delay, window switching)
     src/kernels/       decay, phase, smear, shift
     src/post/          glow, contrast, edges, pixelate, posterize, warp
+    src/order.rs       ChainOrder: the image-effect order, bypass and loop placement
     src/snapshot.rs    freeze snapshots
     src/delay.rs       gliding pad delay line
   plugin/          the VST3/CLAP plugin and everything shared with the live app
@@ -353,7 +437,7 @@ crates/
     src/specs.rs       the one parameter table both hosts are built from
     src/presets.rs     factory presets and the user preset library
     src/demo.rs        synthesized demo instruments
-    src/ui/            egui interface: layout, knobs, spectrogram view, preset bar, theme
+    src/ui/            egui interface: layout, draggable effect chain, knobs, spectrogram view, preset bar, theme
   live/            standalone app: cpal I/O with an elastic buffer, device and channel pickers, demo mode
   demos/           renders the README's sound samples and spectrograms
 scripts/           install-macos.sh, validate.sh

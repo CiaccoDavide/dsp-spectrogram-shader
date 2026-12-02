@@ -2,6 +2,7 @@
 //! a dark "darkroom / light table" theme, custom knobs, cards, presets, and
 //! the spectrogram as the centrepiece.
 
+pub mod chain;
 pub mod knob;
 pub mod layout;
 pub mod preset_bar;
@@ -18,6 +19,9 @@ use crate::presets::PresetBank;
 pub struct Gui {
     pub view: SpectrogramView,
     pub presets: PresetBank,
+    /// The experimental "Loop FX" zone is shown (effects can be dropped into the feedback loop).
+    pub loop_fx: bool,
+    chain_ui: chain::ChainUi,
     naming: Option<preset_bar::Naming>,
     /// User preset whose Delete was clicked once and awaits confirmation.
     confirm_delete: Option<usize>,

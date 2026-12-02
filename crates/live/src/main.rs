@@ -115,6 +115,7 @@ impl App {
             started: std::time::Instant::now(),
             screenshot_requested: false,
         };
+        app.gui.loop_fx = app.shared.chain().uses_loop();
         match app.demo.clone() {
             None => app.restart(),
             Some(script) => app.start_demo(&script),
@@ -128,6 +129,7 @@ impl App {
                 Some(slot) => {
                     if let Some(p) = self.gui.presets.get(slot).cloned() {
                         self.shared.load(&p);
+                        self.gui.loop_fx = p.chain.uses_loop();
                     }
                     self.gui.presets.current = Some(slot);
                 }
@@ -229,6 +231,12 @@ impl ParamAccess for LiveAccess<'_> {
     }
     fn set_input_mode(&self, m: spectro_blur::InputMode) {
         self.0.input_mode.store(m.index(), Relaxed)
+    }
+    fn chain(&self) -> spectral_core::ChainOrder {
+        self.0.chain()
+    }
+    fn set_chain(&self, c: spectral_core::ChainOrder) {
+        self.0.chain.store(c.pack(), Relaxed)
     }
 }
 
@@ -360,8 +368,8 @@ fn main() {
     let app = App::new(opts, buffer_ms, demo);
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1100.0, 780.0])
-            .with_min_inner_size([960.0, 640.0])
+            .with_inner_size([spectro_blur::EDITOR_SIZE.0 as f32, spectro_blur::EDITOR_SIZE.1 as f32 + 40.0])
+            .with_min_inner_size([1060.0, 660.0])
             .with_title("Spectro Blur"),
         ..Default::default()
     };

@@ -24,6 +24,8 @@ pub struct SpectralChain {
     window_gain: f32,
     incoherent_scale: f32,
     frame_index: u64,
+    /// The loop placement used on the previous frame, to reset units that move.
+    last_in_loop: u8,
 }
 
 /// The default chain: feedback image operations first, then decay and phase.
@@ -31,7 +33,10 @@ pub fn default_kernels() -> Vec<Box<dyn Kernel>> {
     default_kernels_seeded(0x9E37_79B9)
 }
 
-/// The default post-processing pass. Bloom comes last, as in a renderer.
+/// The default post-processing pass, indexed by the unit ids in [`crate::order`]:
+/// Edges, Shape (sharpen + contrast), Pixelate, Posterize, Geometry (mirror, warp,
+/// wobble), Glow. [`ChainOrder`](crate::ChainOrder) sets the order they run in; by default bloom
+/// comes last, as in a renderer.
 pub fn default_post() -> Vec<Box<dyn PostKernel>> {
     vec![
         Box::new(Edges::default()),
@@ -77,6 +82,7 @@ impl SpectralChain {
             window_gain,
             incoherent_scale: 1.0,
             frame_index: 0,
+            last_in_loop: 0,
         };
         s.reset();
         s
@@ -182,6 +188,40 @@ impl SpectralChain {
                 },
             );
         }
+        let chain = uniforms.chain;
+        let bins = self.fft_size / 2 + 1;
+        // a unit that changes sides starts clean instead of carrying the other side's history
+        let moved = chain.in_loop ^ self.last_in_loop;
+        self.last_in_loop = chain.in_loop;
+        if moved != 0 {
+            for (id, p) in self.post.iter_mut().enumerate().take(8) {
+                if moved & (1 << id) != 0 {
+                    p.reset(bins);
+                }
+            }
+        }
+        // experimental: post units placed inside the loop act on what is fed back
+        if chain.uses_loop() {
+            let before: f32 = self.out.mag.iter().map(|m| m * m).sum();
+            let mut ran = false;
+            for id in chain.iter() {
+                if chain.is_in_loop(id) && !chain.is_off(id) {
+                    if let Some(p) = self.post.get_mut(id as usize) {
+                        p.process(&ctx, &self.input, &mut self.out);
+                        ran = true;
+                    }
+                }
+            }
+            // energy guard: in-loop units may move energy but not add it, so the
+            // decay kernel's RT60 still bounds the tail and nothing runs away
+            if ran {
+                let after: f32 = self.out.mag.iter().map(|m| m * m).sum();
+                if after > before && after > 0.0 {
+                    let g = (before / after).sqrt();
+                    self.out.mag.iter_mut().for_each(|m| *m *= g);
+                }
+            }
+        }
         // snapshots and the post pass are never written back into the feedback texture
         self.post_frame.copy_from(&self.out);
         if ctx.noise_gain != 1.0 {
@@ -194,8 +234,12 @@ impl SpectralChain {
             }
         }
         self.snapshots.process(&ctx, &self.out, &mut self.post_frame);
-        for p in &mut self.post {
-            p.process(&ctx, &self.input, &mut self.post_frame);
+        for id in chain.iter() {
+            if !chain.is_in_loop(id) && !chain.is_off(id) {
+                if let Some(p) = self.post.get_mut(id as usize) {
+                    p.process(&ctx, &self.input, &mut self.post_frame);
+                }
+            }
         }
         self.post_frame.store(spectrum);
         self.frame_index += 1;

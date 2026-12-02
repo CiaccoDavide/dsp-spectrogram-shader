@@ -37,19 +37,32 @@ struct Sample {
 
 const SAMPLES: &[Sample] = &[
     Sample { stem: "guitar-dry", source: "guitar", preset: None, snapshots: &[] },
-    Sample { stem: "guitar-small-room", source: "guitar", preset: Some("Small Room"), snapshots: &[] },
-    Sample { stem: "guitar-cathedral", source: "guitar", preset: Some("Cathedral"), snapshots: &[] },
-    Sample { stem: "guitar-shimmer", source: "guitar", preset: Some("Shimmer Heaven"), snapshots: &[] },
-    Sample { stem: "guitar-frozen", source: "guitar", preset: Some("Frozen Drone"), snapshots: &[0.45, 1.6, 2.75] },
     Sample { stem: "synth-dry", source: "synth", preset: None, snapshots: &[] },
-    Sample { stem: "synth-endless-pad", source: "synth", preset: Some("Endless Pad"), snapshots: &[] },
-    Sample { stem: "synth-bloom", source: "synth", preset: Some("Bloom"), snapshots: &[] },
-    Sample { stem: "synth-rising-smoke", source: "synth", preset: Some("Rising Smoke"), snapshots: &[] },
     Sample { stem: "drums-dry", source: "drums", preset: None, snapshots: &[] },
+    Sample { stem: "guitar-init", source: "guitar", preset: Some("Init"), snapshots: &[] },
+    Sample { stem: "guitar-small-room", source: "guitar", preset: Some("Small Room"), snapshots: &[] },
+    Sample { stem: "drums-plate-tail", source: "drums", preset: Some("Plate Tail"), snapshots: &[] },
+    Sample { stem: "guitar-cathedral", source: "guitar", preset: Some("Cathedral"), snapshots: &[] },
+    Sample { stem: "synth-endless-pad", source: "synth", preset: Some("Endless Pad"), snapshots: &[] },
     Sample { stem: "drums-tape-slap", source: "drums", preset: Some("Tape Slap"), snapshots: &[] },
-    Sample { stem: "drums-8bit-ghost", source: "drums", preset: Some("8-bit Ghost"), snapshots: &[] },
+    Sample { stem: "guitar-tight-halo", source: "guitar", preset: Some("Tight Halo"), snapshots: &[] },
+    Sample { stem: "guitar-shimmer", source: "guitar", preset: Some("Shimmer Heaven"), snapshots: &[] },
+    Sample { stem: "synth-rising-smoke", source: "synth", preset: Some("Rising Smoke"), snapshots: &[] },
+    Sample { stem: "synth-falling-ghosts", source: "synth", preset: Some("Falling Ghosts"), snapshots: &[] },
+    Sample { stem: "synth-bloom", source: "synth", preset: Some("Bloom"), snapshots: &[] },
     Sample { stem: "drums-crystal-edges", source: "drums", preset: Some("Crystal Edges"), snapshots: &[] },
+    Sample { stem: "drums-8bit-ghost", source: "drums", preset: Some("8-bit Ghost"), snapshots: &[] },
     Sample { stem: "drums-mirror-world", source: "drums", preset: Some("Mirror World"), snapshots: &[] },
+    Sample { stem: "guitar-seasick", source: "guitar", preset: Some("Seasick"), snapshots: &[] },
+    Sample { stem: "synth-crystallizing-tail", source: "synth", preset: Some("Crystallizing Tail"), snapshots: &[] },
+    Sample { stem: "guitar-escher-stairs", source: "guitar", preset: Some("Escher Stairs"), snapshots: &[] },
+    Sample { stem: "drums-neon-outline", source: "drums", preset: Some("Neon Outline"), snapshots: &[] },
+    Sample { stem: "drums-shattered-mirror", source: "drums", preset: Some("Shattered Mirror"), snapshots: &[] },
+    Sample { stem: "synth-lens-flare", source: "synth", preset: Some("Lens Flare"), snapshots: &[] },
+    Sample { stem: "guitar-hall-of-mirrors", source: "guitar", preset: Some("Hall of Mirrors"), snapshots: &[] },
+    Sample { stem: "synth-halo-choir", source: "synth", preset: Some("Halo Choir"), snapshots: &[] },
+    Sample { stem: "guitar-underwater-bells", source: "guitar", preset: Some("Underwater Bells"), snapshots: &[] },
+    Sample { stem: "guitar-frozen", source: "guitar", preset: Some("Frozen Drone"), snapshots: &[0.45, 1.6, 2.75] },
 ];
 
 /// Run `input` (mono) through the engine with `preset`, firing snapshots at the given times.
@@ -154,12 +167,20 @@ fn spectrogram_png(path: &Path, x: &[f32]) {
     enc.write_header().unwrap().write_image_data(&img).unwrap();
 }
 
+/// Every factory preset has at least one sample, so the README can list them all.
+fn check_coverage(presets: &[Preset]) {
+    for p in presets {
+        assert!(SAMPLES.iter().any(|s| s.preset == Some(p.name.as_str())), "no demo sample for preset {}", p.name);
+    }
+}
+
 fn main() {
     let out: PathBuf = std::env::args().nth(1).map(PathBuf::from).unwrap_or_else(|| "docs/media".into());
     std::fs::create_dir_all(&out).expect("create output dir");
     let tmp = std::env::temp_dir().join("spectro-blur-demos");
     std::fs::create_dir_all(&tmp).unwrap();
     let presets = factory();
+    check_coverage(&presets);
     for s in SAMPLES {
         let input = demo::source(s.source, SR, SECONDS).expect("known source");
         let (mut l, mut r) = match s.preset {

@@ -11,7 +11,8 @@
 
 use nih_plug::prelude::*;
 use nih_plug_egui::EguiState;
-use spectral_core::BlendMode;
+use spectral_core::{BlendMode, ChainOrder, Uniforms};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 mod editor;
@@ -54,14 +55,34 @@ pub struct UiPersist {
     /// Name of the selected preset.
     pub preset: Option<String>,
     pub palette: String,
+    /// The experimental "Loop FX" zone is shown.
+    #[serde(default)]
+    pub loop_fx: bool,
 }
 
 /// The persisted UI state, plus a counter bumped whenever the host restores it,
 /// so an open editor knows to pick it up.
-#[derive(Default)]
 pub struct PersistCell {
     pub state: Mutex<UiPersist>,
     pub restored: std::sync::atomic::AtomicU32,
+    /// The image-effect order, packed ([`ChainOrder::pack`]), so the audio thread reads it lock-free.
+    pub chain: AtomicU64,
+}
+
+impl Default for PersistCell {
+    fn default() -> Self {
+        Self { state: Mutex::default(), restored: Default::default(), chain: AtomicU64::new(ChainOrder::default().pack()) }
+    }
+}
+
+impl PersistCell {
+    pub fn chain(&self) -> ChainOrder {
+        ChainOrder::unpack(self.chain.load(Ordering::Relaxed))
+    }
+
+    pub fn set_chain(&self, c: ChainOrder) {
+        self.chain.store(c.pack(), Ordering::Relaxed);
+    }
 }
 
 #[derive(Enum, Debug, PartialEq, Clone, Copy)]
@@ -71,6 +92,9 @@ pub enum Blend {
     #[name = "Sum (energy)"]
     Sum,
 }
+
+/// Editor window size (logical pixels).
+pub const EDITOR_SIZE: (u32, u32) = (1200, 760);
 
 pub struct BlurParams {
     pub editor_state: Arc<EguiState>,
@@ -107,7 +131,7 @@ fn float_param(s: &Spec) -> FloatParam {
 impl Default for BlurParams {
     fn default() -> Self {
         Self {
-            editor_state: EguiState::from_size(1100, 720),
+            editor_state: EguiState::from_size(EDITOR_SIZE.0, EDITOR_SIZE.1),
             floats: SPECS.iter().map(float_param).collect(),
             blend: EnumParam::new("Blend", Blend::Max),
             fft_size: EnumParam::new("FFT size", FftSize::S1024),
@@ -131,7 +155,7 @@ impl BlurParams {
             Blend::Sum => BlendMode::Sum,
         };
         Settings {
-            uniforms: specs::uniforms(|p| self.get(p).value(), blend),
+            uniforms: Uniforms { chain: self.persist.chain(), ..specs::uniforms(|p| self.get(p).value(), blend) },
             fft_index: self.fft_size.value() as usize,
             mix: self.get(P::Mix).value(),
             gain_db: self.get(P::Gain).value(),
@@ -167,10 +191,15 @@ unsafe impl Params for BlurParams {
                 m.insert("ui".to_string(), json);
             }
         }
+        if let Ok(json) = serde_json::to_string(&presets::ChainJson::from_order(&self.persist.chain())) {
+            m.insert("chain".to_string(), json);
+        }
         m
     }
 
     fn deserialize_fields(&self, serialized: &std::collections::BTreeMap<String, String>) {
+        let chain = serialized.get("chain").and_then(|j| serde_json::from_str::<presets::ChainJson>(j).ok());
+        self.persist.set_chain(chain.map(|c| c.to_order()).unwrap_or_default());
         let Some(ui) = serialized.get("ui").and_then(|j| serde_json::from_str::<UiPersist>(j).ok()) else { return };
         if let Ok(mut s) = self.persist.state.lock() {
             *s = ui;
@@ -347,12 +376,18 @@ mod tests {
     #[test]
     fn ui_state_survives_a_project_save_and_load() {
         let a = BlurParams::default();
-        *a.persist.state.lock().unwrap() = UiPersist { preset: Some("Cathedral".into()), palette: "Aurora".into() };
+        *a.persist.state.lock().unwrap() = UiPersist { preset: Some("Cathedral".into()), palette: "Aurora".into(), loop_fx: true };
+        let mut chain = ChainOrder::default();
+        chain.move_to(spectral_core::order::GLOW, 1);
+        chain.set_in_loop(spectral_core::order::PIXELATE, true);
+        a.persist.set_chain(chain);
         let saved = a.serialize_fields();
         let b = BlurParams::default();
         b.deserialize_fields(&saved);
         assert_eq!(*b.persist.state.lock().unwrap(), *a.persist.state.lock().unwrap());
         assert_eq!(b.persist.restored.load(std::sync::atomic::Ordering::Relaxed), 1);
+        assert_eq!(b.persist.chain(), chain);
+        assert_eq!(b.settings().uniforms.chain, chain, "the engine sees the restored order");
     }
 
     #[test]
