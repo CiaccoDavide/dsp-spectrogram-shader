@@ -27,7 +27,7 @@ fn usage() -> ! {
         "usage: spectromorph_live [--list] [--input NAME] [--output NAME] [--sample-rate HZ] \
          [--period FRAMES] [--latency-ms MS]\n\
          \x20      spectromorph_live --demo guitar|synth|drums [--preset NAME] [--palette NAME] [--snap S,S..] \
-         [--mute-first] [--add-menu] [--showcase NAME] [--card TITLE] [--screenshot PNG] [--after SECONDS]\n\
+         [--mute-first] [--add-menu] [--spider-modal granular|freeze] [--showcase NAME] [--card TITLE] [--screenshot PNG] [--after SECONDS]\n\
          Device names can be partial (case-insensitive). Without them, the system defaults are used."
     );
     std::process::exit(2)
@@ -60,6 +60,14 @@ fn parse_args() -> (audio::Options, f32, Option<demo_mode::DemoScript>) {
             }
             "--mute-first" => demo.get_or_insert_with(Default::default).mute_first = true,
             "--add-menu" => demo.get_or_insert_with(Default::default).add_menu = true,
+            "--spider-modal" => {
+                let which = match val().as_str() {
+                    "granular" => 0,
+                    "freeze" => 1,
+                    _ => usage(),
+                };
+                demo.get_or_insert_with(Default::default).spider_modal = Some(which);
+            }
             "--showcase" => {
                 let name = val();
                 let Some(show) = spectromorph::showcase::find(&name) else {
@@ -337,6 +345,9 @@ impl eframe::App for App {
         let footer: Option<&mut dyn FnMut(&mut egui::Ui)> = if self.demo.is_some() { None } else { Some(&mut footer) };
         if self.demo.as_ref().is_some_and(|d| d.add_menu) {
             ctx.memory_mut(|m| m.open_popup(ui::add_effect_menu()));
+        }
+        if let Some(which) = self.demo.as_ref().and_then(|d| d.spider_modal) {
+            self.gui.spider_open = Some(which);
         }
         ui::draw(ctx, &LiveAccess(&self.shared), &mut self.gui, footer);
         if let Some(script) = &self.demo {

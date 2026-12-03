@@ -11,16 +11,20 @@
 pub mod chain;
 pub mod delay;
 pub mod frame;
+pub mod history;
 pub mod kernel;
 pub mod kernels;
 pub mod order;
 pub mod post;
+pub mod scale;
 pub mod snapshot;
+pub mod spider;
 pub mod stft;
 
 pub use chain::{default_kernels, default_kernels_seeded, default_post, SpectralChain, SpectralProcessor};
 pub use frame::SpectralFrame;
-pub use kernel::{BlendMode, FrameCtx, Kernel, KernelIo, PostKernel, Uniforms};
+pub use kernel::{BlendMode, FrameCtx, Kernel, KernelIo, PostKernel, SpiderBlend, SpiderParams, Uniforms};
+pub use spider::{HeldTrace, Spider, SpiderMode, SpiderTrace};
 pub use order::ChainOrder;
 pub use stft::{mode_for, Stft, WindowMode, MIN_M};
 

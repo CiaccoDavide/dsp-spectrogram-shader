@@ -24,6 +24,10 @@ pub const LIME: Color32 = Color32::from_rgb(0xa3, 0xe6, 0x35);
 pub const SKY: Color32 = Color32::from_rgb(0x7d, 0xd3, 0xfc);
 pub const ICE: Color32 = Color32::from_rgb(0xc4, 0xf1, 0xff);
 pub const WHITE: Color32 = Color32::from_rgb(0xf4, 0xf1, 0xff);
+/// The granular spider's glow.
+pub const SPIDER: Color32 = Color32::from_rgb(0x3d, 0xe8, 0xf5);
+/// Auto Freeze's glow.
+pub const FREEZER: Color32 = ICE;
 
 pub fn accent(group: Group) -> Color32 {
     match group {
@@ -39,6 +43,9 @@ pub fn accent(group: Group) -> Color32 {
         Group::Fold => AMBER,
         Group::Dither => LIME,
         Group::Scanlines => ROSE,
+        Group::Spider => SPIDER,
+        Group::Freezer => FREEZER,
+        Group::Scale => VIOLET,
     }
 }
 
@@ -81,6 +88,8 @@ pub fn apply(ctx: &egui::Context) {
     ctx.style_mut(|s| {
         s.spacing.item_spacing = egui::vec2(8.0, 6.0);
         s.spacing.button_padding = egui::vec2(10.0, 4.0);
+        // labels are part of the instrument, not text to copy
+        s.interaction.selectable_labels = false;
     });
 }
 

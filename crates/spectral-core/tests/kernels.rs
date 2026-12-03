@@ -170,3 +170,60 @@ fn coherent_tail_keeps_the_pitch() {
     let est = crossings / 0.5;
     assert!((est - hz).abs() < 5.0, "estimated {est} Hz");
 }
+
+/// Share of a sine's tail energy within ±`band` Hz of its pitch, one second after it stops.
+fn tail_pitch_share(diffusion: f32, band: f32) -> f32 {
+    use realfft::RealFftPlanner;
+    let u = Uniforms { rt60: 3.0, damping: 0.0, diffusion, ..Uniforms::default() };
+    let hz = 440.0;
+    let mut p = SpectralProcessor::new(2048, FS);
+    let n_on = (0.5 * FS) as usize;
+    let n = n_on + (2.0 * FS) as usize;
+    let mut buf: Vec<f32> = (0..n)
+        .map(|i| if i < n_on { (std::f32::consts::TAU * hz * i as f32 / FS).sin() * 0.5 } else { 0.0 })
+        .collect();
+    p.process_block(&mut buf, &u, &mut |_, _| {});
+    let len = 16_384;
+    let start = n_on + 2048 + FS as usize;
+    let mut x: Vec<f32> = (0..len)
+        .map(|i| buf[start + i] * (0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / len as f32).cos()))
+        .collect();
+    let fft = RealFftPlanner::<f32>::new().plan_fft_forward(len);
+    let mut spec = fft.make_output_vec();
+    fft.process(&mut x, &mut spec).unwrap();
+    let bin_hz = FS / len as f32;
+    let total: f32 = spec.iter().map(|c| c.norm_sqr()).sum();
+    let near: f32 = spec.iter().enumerate().filter(|(k, _)| (*k as f32 * bin_hz - hz).abs() <= band).map(|(_, c)| c.norm_sqr()).sum();
+    near / total.max(1e-30)
+}
+
+#[test]
+fn moderate_diffusion_sustains_the_note_and_full_diffusion_washes_it() {
+    let ring = tail_pitch_share(0.0, 6.0);
+    let hall = tail_pitch_share(0.35, 6.0);
+    let wash = tail_pitch_share(1.0, 6.0);
+    assert!(ring > 0.6, "ring {ring}");
+    assert!(hall > 0.7, "a hall tail keeps the note within 6 Hz: {hall}");
+    assert!(wash < 0.2, "a wash spreads it: {wash}");
+}
+
+#[test]
+fn drift_keeps_the_decay_time() {
+    // the level still falls 60 dB over rt60 when the tail drifts
+    let u = Uniforms { rt60: 1.0, damping: 0.0, diffusion: 0.35, ..Uniforms::default() };
+    let hz = 440.0;
+    let mut p = SpectralProcessor::new(2048, FS);
+    let n_on = (0.3 * FS) as usize;
+    let n = n_on + (1.5 * FS) as usize;
+    let mut buf: Vec<f32> = (0..n)
+        .map(|i| if i < n_on { (std::f32::consts::TAU * hz * i as f32 / FS).sin() * 0.5 } else { 0.0 })
+        .collect();
+    p.process_block(&mut buf, &u, &mut |_, _| {});
+    let rms = |at: f32| {
+        let s = n_on + 2048 + (at * FS) as usize;
+        let w = &buf[s..s + 2400];
+        (w.iter().map(|x| x * x).sum::<f32>() / w.len() as f32).sqrt()
+    };
+    let drop = db(rms(0.8)) - db(rms(0.3));
+    assert!((drop + 30.0).abs() < 4.0, "0.5 s of a 1 s RT60 should fall 30 dB, fell {drop}");
+}

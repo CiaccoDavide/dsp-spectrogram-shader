@@ -8,6 +8,7 @@ use crate::post::{
     posterize::Posterize, scanlines::Scanlines, warp::Warp,
 };
 use crate::snapshot::SnapshotBank;
+use crate::spider::{Spider, SpiderMode, SpiderTrace};
 use crate::delay::DelayLine;
 use crate::stft::{mode_for, Stft, WindowMode};
 use realfft::num_complex::Complex32;
@@ -16,6 +17,10 @@ pub struct SpectralChain {
     kernels: Vec<Box<dyn Kernel>>,
     post: Vec<Box<dyn PostKernel>>,
     snapshots: SnapshotBank,
+    /// The granular spider, at the very end of the wet chain.
+    spider: Spider,
+    /// Auto Freeze, right after it.
+    freezer: Spider,
     input: SpectralFrame,
     /// What you hear: the loop output after the post-processing pass.
     post_frame: SpectralFrame,
@@ -82,6 +87,8 @@ impl SpectralChain {
             kernels,
             post,
             snapshots: SnapshotBank::default(),
+            spider: Spider::new(SpiderMode::Copy),
+            freezer: Spider::new(SpiderMode::Freeze),
             input: SpectralFrame::new(bins),
             post_frame: SpectralFrame::new(bins),
             feedback: SpectralFrame::new(bins),
@@ -109,6 +116,8 @@ impl SpectralChain {
             p.reset(bins);
         }
         self.snapshots.reset(bins);
+        self.spider.reset(bins);
+        self.freezer.reset(bins);
         self.input.clear();
         self.post_frame.clear();
         self.feedback.clear();
@@ -134,6 +143,8 @@ impl SpectralChain {
             p.reconfigure(hop_ratio, gain_ratio);
         }
         self.snapshots.reconfigure(hop_ratio, gain_ratio);
+        self.spider.reconfigure(gain_ratio);
+        self.freezer.reconfigure(gain_ratio);
     }
 
     pub fn input(&self) -> &SpectralFrame {
@@ -168,6 +179,16 @@ impl SpectralChain {
         &self.snapshots
     }
 
+    /// Where the spider is and what it grabbed and placed, for the display.
+    pub fn spider_trace(&self) -> SpiderTrace {
+        self.spider.trace()
+    }
+
+    /// Auto Freeze's trace.
+    pub fn freezer_trace(&self) -> SpiderTrace {
+        self.freezer.trace()
+    }
+
     /// The column you hear: the loop output after post-processing.
     pub fn output(&self) -> &SpectralFrame {
         &self.post_frame
@@ -185,7 +206,7 @@ impl SpectralChain {
             fft_size: self.fft_size,
             hop: self.hop,
             window_gain: self.window_gain,
-            noise_gain: self.incoherent_scale.powf(uniforms.diffusion.clamp(0.0, 1.0)),
+            noise_gain: self.incoherent_scale.powf(crate::kernels::phase::incoherence(uniforms.diffusion)),
             frame_index: self.frame_index,
             uniforms,
         };
@@ -255,6 +276,8 @@ impl SpectralChain {
                 }
             }
         }
+        self.spider.process(&ctx, &mut self.post_frame);
+        self.freezer.process(&ctx, &mut self.post_frame);
         self.post_frame.store(spectrum);
         self.frame_index += 1;
     }
@@ -408,6 +431,14 @@ impl SpectralProcessor {
         self.chain.snapshots()
     }
 
+    pub fn spider_trace(&self) -> SpiderTrace {
+        self.chain.spider_trace()
+    }
+
+    pub fn freezer_trace(&self) -> SpiderTrace {
+        self.chain.freezer_trace()
+    }
+
     /// Process `buf` in place, writing the wet signal (delayed by `effective_delay()`).
     /// `on_frame(input, output)` is called after each processed column, e.g. to feed a visualizer.
     pub fn process_block(
@@ -415,6 +446,17 @@ impl SpectralProcessor {
         buf: &mut [f32],
         uniforms: &Uniforms,
         on_frame: &mut impl FnMut(&SpectralFrame, &SpectralFrame),
+    ) {
+        self.process_block_traced(buf, uniforms, &mut |i, o, _| on_frame(i, o));
+    }
+
+    /// [`process_block`](Self::process_block), also passing the traces of the granular
+    /// spider and Auto Freeze (in that order) for each column.
+    pub fn process_block_traced(
+        &mut self,
+        buf: &mut [f32],
+        uniforms: &Uniforms,
+        on_frame: &mut impl FnMut(&SpectralFrame, &SpectralFrame, &[SpiderTrace; 2]),
     ) {
         for s in buf.iter_mut() {
             let mut frame_done = false;
@@ -424,7 +466,7 @@ impl SpectralProcessor {
                 frame_done = true;
             });
             if frame_done {
-                on_frame(chain.input(), chain.output());
+                on_frame(chain.input(), chain.output(), &[chain.spider_trace(), chain.freezer_trace()]);
             }
             *s = self.pad.process(y) * self.duck;
 

@@ -17,7 +17,8 @@ pub struct Uniforms {
     pub rt60: f32,
     /// 0 = every frequency decays the same, 1 = highs decay about 20x faster than lows.
     pub damping: f32,
-    /// 0 = phase-coherent tail (ringing), 1 = random phase tail (diffuse).
+    /// 0 = phase-coherent tail (ringing); up to 0.7 each partial drifts slowly in pitch
+    /// (a sustained, chorused hall); towards 1 random phase takes over (a noise wash).
     pub diffusion: f32,
     /// Vertical blur amount per frame (0..1).
     pub smear: f32,
@@ -90,6 +91,92 @@ pub struct Uniforms {
     pub scan_rate: f32,
     /// The post-unit rack: which units run, their order, which are off, and which run inside the loop.
     pub chain: ChainOrder,
+    /// The granular spider (see [`crate::spider`]).
+    pub spider: SpiderParams,
+    /// Auto Freeze: holds its grabs in place (see [`crate::spider`]).
+    pub freezer: SpiderParams,
+    /// The key both spiders snap and tune to.
+    pub scale: crate::scale::Key,
+}
+
+/// How a placed fragment combines with what is already there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum SpiderBlend {
+    /// Overwrite the rectangle (the "replacer": abrupt, glitchy).
+    Replace,
+    /// Keep the louder of fragment and destination.
+    #[default]
+    Max,
+    /// Add the fragment (complex sum).
+    Add,
+}
+
+/// Settings of the granular spider. Each `(min, max)` pair is drawn uniformly
+/// for every grab; `min == max` means fixed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SpiderParams {
+    pub on: bool,
+    /// Level of the placed fragments (0..1).
+    pub level: f32,
+    /// Grabs per second.
+    pub rate: f32,
+    /// How restless the bot is (0 = stays put, 1 = chases loud areas fast).
+    pub roam: f32,
+    /// How much of the placed fragments can be grabbed again (0..1).
+    pub feedback: f32,
+    pub blend: SpiderBlend,
+    /// Arms per grab.
+    pub arms: (f32, f32),
+    /// Fragment width, ms.
+    pub width_ms: (f32, f32),
+    /// Fragment height, semitones.
+    pub height_st: (f32, f32),
+    /// Placements per fragment.
+    pub repeats: (f32, f32),
+    /// Time between placements, ms.
+    pub dist_ms: (f32, f32),
+    /// Pitch offset added per placement, semitones.
+    pub offset_st: (f32, f32),
+    /// Blur of the placed fragment along time and frequency (0 = placed as is).
+    pub blur_time: f32,
+    pub blur_freq: f32,
+    /// Auto Freeze: time for a held band to fall 60 dB, in seconds.
+    pub decay: f32,
+    /// How far fragments move onto the notes of [`Uniforms::scale`] (0..1).
+    pub tune: f32,
+    /// Snap the per-placement offsets to intervals of [`Uniforms::scale`].
+    pub snap: bool,
+}
+
+impl SpiderParams {
+    /// Auto Freeze's defaults: fewer, longer, narrower grabs, less often.
+    pub fn freezer() -> Self {
+        Self { rate: 0.5, arms: (1.0, 3.0), width_ms: (120.0, 120.0), height_st: (4.0, 4.0), ..Self::default() }
+    }
+}
+
+impl Default for SpiderParams {
+    fn default() -> Self {
+        Self {
+            on: false,
+            level: 0.7,
+            rate: 1.0,
+            roam: 0.5,
+            feedback: 0.0,
+            blend: SpiderBlend::Max,
+            arms: (2.0, 4.0),
+            width_ms: (60.0, 60.0),
+            height_st: (6.0, 6.0),
+            repeats: (3.0, 3.0),
+            dist_ms: (250.0, 250.0),
+            offset_st: (0.0, 0.0),
+            blur_time: 0.0,
+            blur_freq: 0.0,
+            decay: 6.0,
+            tune: 0.0,
+            snap: false,
+        }
+    }
 }
 
 impl Default for Uniforms {
@@ -97,7 +184,7 @@ impl Default for Uniforms {
         Self {
             rt60: 3.0,
             damping: 0.3,
-            diffusion: 1.0,
+            diffusion: 0.35,
             smear: 0.0,
             glide: 0.0,
             shimmer: 0.0,
@@ -133,6 +220,9 @@ impl Default for Uniforms {
             scan_width: 0.5,
             scan_rate: 0.0,
             chain: ChainOrder::default(),
+            spider: SpiderParams::default(),
+            freezer: SpiderParams::freezer(),
+            scale: crate::scale::Key { root: 0, scale: 1 },
         }
     }
 }

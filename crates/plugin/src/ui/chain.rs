@@ -2,7 +2,7 @@
 //!
 //! ```text
 //!  ┌ feedback loop ──────────────────────────────┐
-//!  │ Feedback ▸ Time blur ▸ [loop FX, optional] ↺ │ ▸ Freeze ⤵          Output
+//!  │ Feedback ▸ Time blur ▸ [loop FX, optional] ↺ │ ▸ Freeze ⤵   Granular ▸ Output
 //!  └──────────────────────────────────────────────┘
 //!  ┌ image fx · drag to reorder ────────────────────────────────────────┐
 //!  │ ⤷ Edges ▸ Shape ▸ Pixelate ▸ Posterize ▸ Geometry ▸ Glow ▸ [ + ]  │
@@ -15,6 +15,7 @@
 //! (which can also remove it from the rack). With "Loop FX" on (experimental), cards can be dropped inside the
 //! feedback loop, where they act on every repeat of the tail.
 
+use super::spider;
 use super::layout::{knob, small_chip_tip, title_row, ParamAccess, CARD_RADIUS};
 use super::theme::{self, alpha};
 use super::Gui;
@@ -84,8 +85,8 @@ pub struct ChainUi {
     post_zone: Option<Rect>,
     /// The "+" slot, when shown.
     add_slot: Option<Rect>,
-    /// The fixed cards drawn this frame, by title.
-    fixed: Vec<(&'static str, Rect)>,
+    /// The fixed cards drawn this frame, by title (and the spider's modal, when open).
+    pub(super) fixed: Vec<(&'static str, Rect)>,
 }
 
 impl ChainUi {
@@ -97,12 +98,15 @@ impl ChainUi {
 
 /// The knobs on the card titled `title`.
 pub fn card_params(title: &str) -> &'static [P] {
+    if let Some(s) = spider::SPIDERS.iter().find(|s| s.title == title) {
+        return s.params;
+    }
     [&FEEDBACK, &TIME_BLUR, &FREEZE, &OUTPUT].into_iter().chain(UNIT_CARDS.iter()).find(|c| c.title == title).map_or(&[], |c| c.params)
 }
 
-/// Every card title, fixed cards first.
+/// Every card title: fixed cards, image effects, then the spiders' cards.
 pub fn card_titles() -> Vec<&'static str> {
-    [FEEDBACK.title, TIME_BLUR.title, FREEZE.title, OUTPUT.title].into_iter().chain(UNIT_CARDS.iter().map(|c| c.title)).collect()
+    [FEEDBACK.title, TIME_BLUR.title, FREEZE.title, OUTPUT.title].into_iter().chain(UNIT_CARDS.iter().map(|c| c.title)).chain(spider::SPIDERS.iter().map(|s| s.title)).collect()
 }
 
 /// Put `id` at index `k` among the units on the same side (loop or post), not counting itself.
@@ -136,12 +140,20 @@ fn inner_width(ui: &egui::Ui, card: &Card) -> f32 {
     (card.params.len() as f32 * CELL).max(title + TITLE_EXTRA)
 }
 
+/// Outer width of the spiders' stacked cards.
+pub(super) fn spider_width() -> f32 {
+    spider::CONTAINER_W + FRAME_W
+}
+
+/// Card frame: inner margin top + bottom, plus the stroke.
+pub(super) const CARD_CHROME_H: f32 = 16.0;
+
 /// Outer width of a card.
 pub(super) fn card_width(ui: &egui::Ui, card: &Card) -> f32 {
     inner_width(ui, card) + FRAME_W
 }
 
-fn frame() -> egui::Frame {
+pub(super) fn frame() -> egui::Frame {
     egui::Frame::new()
         .fill(theme::CARD)
         .stroke(Stroke::new(1.0_f32, theme::CARD_BORDER))
@@ -313,8 +325,14 @@ pub fn modules(ui: &mut egui::Ui, acc: &impl ParamAccess, gui: &mut Gui) {
             let freeze = fixed_card(ui, acc, &FREEZE);
             gui.chain_ui.fixed.push((FREEZE.title, freeze));
             down_arrow(ui, first.height());
-            let room = ui.available_width() - card_width(ui, &OUTPUT);
+            // the end of the chain: the two spiders, stacked, then the output
+            let room = ui.available_width() - card_width(ui, &OUTPUT) - spider_width() - ARROW_W;
             ui.add_space(room.max(ARROW_W));
+            let cards = spider::containers(ui, acc, gui, first.height() - CARD_CHROME_H);
+            for (s, r) in spider::SPIDERS.iter().zip(cards) {
+                gui.chain_ui.fixed.push((s.title, r));
+            }
+            arrow(ui, first.height());
             let output = fixed_card(ui, acc, &OUTPUT);
             gui.chain_ui.fixed.push((OUTPUT.title, output));
             bracket
@@ -561,7 +579,7 @@ fn grip(p: &egui::Painter, c: Pos2, color: Color32) {
 }
 
 /// A power symbol: an open ring with a bar.
-fn power_icon(p: &egui::Painter, c: Pos2, color: Color32, hovered: bool) {
+pub(super) fn power_icon(p: &egui::Painter, c: Pos2, color: Color32, hovered: bool) {
     if hovered {
         p.circle_filled(c, 8.0, alpha(color, 0.18));
     }

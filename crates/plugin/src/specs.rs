@@ -2,7 +2,8 @@
 //! and the live host (plain atomics) are built from it, so ranges and defaults
 //! can't drift apart.
 
-use spectral_core::{BlendMode, Uniforms};
+use spectral_core::scale::{self, Key};
+use spectral_core::{BlendMode, SpiderBlend, SpiderParams, Uniforms};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum P {
@@ -45,9 +46,47 @@ pub enum P {
     ScanLines,
     ScanWidth,
     ScanRate,
+    GrOn,
+    GrLevel,
+    GrRate,
+    GrRoam,
+    GrFeedback,
+    GrBlend,
+    GrArmsMin,
+    GrArmsMax,
+    GrWidthMin,
+    GrWidthMax,
+    GrHeightMin,
+    GrHeightMax,
+    GrRepeatsMin,
+    GrRepeatsMax,
+    GrDistMin,
+    GrDistMax,
+    GrOffsetMin,
+    GrOffsetMax,
+    GrBlurT,
+    GrBlurF,
+    GrSnap,
+    GrTune,
+    FzOn,
+    FzLevel,
+    FzRate,
+    FzRoam,
+    FzBlend,
+    FzArmsMin,
+    FzArmsMax,
+    FzWidthMin,
+    FzWidthMax,
+    FzHeightMin,
+    FzHeightMax,
+    FzDecay,
+    FzBlurF,
+    FzTune,
+    ScRoot,
+    ScScale,
 }
 
-pub const COUNT: usize = 39;
+pub const COUNT: usize = 77;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Group {
@@ -64,10 +103,13 @@ pub enum Group {
     Fold,
     Dither,
     Scanlines,
+    Spider,
+    Freezer,
+    Scale,
 }
 
 impl Group {
-    pub const ALL: [Group; 13] = [
+    pub const ALL: [Group; 16] = [
         Group::Blur,
         Group::Phase,
         Group::Image,
@@ -81,6 +123,9 @@ impl Group {
         Group::Fold,
         Group::Dither,
         Group::Scanlines,
+        Group::Spider,
+        Group::Freezer,
+        Group::Scale,
     ];
 
     pub fn title(self) -> &'static str {
@@ -98,6 +143,9 @@ impl Group {
             Group::Fold => "Post: gradient fold",
             Group::Dither => "Post: dither",
             Group::Scanlines => "Post: scanlines",
+            Group::Spider => "Granular",
+            Group::Freezer => "Auto Freeze",
+            Group::Scale => "Scale",
         }
     }
 }
@@ -109,7 +157,20 @@ pub enum Scale {
     Log,
     /// Whole numbers only.
     Int,
+    /// One of a few named options, stored as its index.
+    Choice(&'static [&'static str]),
 }
+
+impl Scale {
+    /// Only whole-number values.
+    pub fn stepped(self) -> bool {
+        matches!(self, Scale::Int | Scale::Choice(_))
+    }
+}
+
+/// The spider's blend modes, in `gr_blend` order.
+pub const SPIDER_BLENDS: &[&str] = &["Replace", "Max", "Add"];
+const ON_OFF: &[&str] = &["Off", "On"];
 
 #[derive(Clone, Copy, Debug)]
 pub struct Spec {
@@ -146,7 +207,7 @@ use Scale::*;
 pub const SPECS: [Spec; COUNT] = [
     s(P::Decay, "decay", "Decay (RT60)", G::Blur, (0.1, 30.0, 3.0), " s", Log, false),
     s(P::Damping, "damping", "Damping", G::Blur, (0.0, 1.0, 0.3), "", Linear, true),
-    s(P::Diffusion, "diffusion", "Diffusion", G::Phase, (0.0, 1.0, 1.0), "", Linear, true),
+    s(P::Diffusion, "diffusion", "Diffusion", G::Phase, (0.0, 1.0, 0.35), "", Linear, true),
     s(P::Smear, "smear", "Smear", G::Image, (0.0, 1.0, 0.0), "", Linear, true),
     s(P::Glide, "glide", "Glide", G::Image, (-24.0, 24.0, 0.0), " st/s", Linear, false),
     s(P::Shimmer, "shimmer", "Shimmer", G::Image, (0.0, 1.0, 0.0), "", Linear, true),
@@ -183,6 +244,44 @@ pub const SPECS: [Spec; COUNT] = [
     s(P::ScanLines, "scan_lines", "Lines", G::Scanlines, (1.0, 24.0, 6.0), "/oct", Linear, false),
     s(P::ScanWidth, "scan_width", "Width", G::Scanlines, (0.0, 1.0, 0.5), "", Linear, true),
     s(P::ScanRate, "scan_rate", "Scroll", G::Scanlines, (-4.0, 4.0, 0.0), " Hz", Linear, false),
+    s(P::GrOn, "gr_on", "Granular", G::Spider, (0.0, 1.0, 0.0), "", Choice(ON_OFF), false),
+    s(P::GrLevel, "gr_level", "Level", G::Spider, (0.0, 1.0, 0.7), "", Linear, true),
+    s(P::GrRate, "gr_rate", "Rate", G::Spider, (0.25, 8.0, 1.0), " Hz", Log, false),
+    s(P::GrRoam, "gr_roam", "Roam", G::Spider, (0.0, 1.0, 0.5), "", Linear, true),
+    s(P::GrFeedback, "gr_feedback", "Feedback", G::Spider, (0.0, 1.0, 0.0), "", Linear, true),
+    s(P::GrBlend, "gr_blend", "Blend", G::Spider, (0.0, 2.0, 1.0), "", Choice(SPIDER_BLENDS), false),
+    s(P::GrArmsMin, "gr_arms_min", "Arms min", G::Spider, (1.0, 8.0, 2.0), "", Int, false),
+    s(P::GrArmsMax, "gr_arms_max", "Arms max", G::Spider, (1.0, 8.0, 4.0), "", Int, false),
+    s(P::GrWidthMin, "gr_width_min", "Width min", G::Spider, (10.0, 500.0, 60.0), " ms", Log, false),
+    s(P::GrWidthMax, "gr_width_max", "Width max", G::Spider, (10.0, 500.0, 60.0), " ms", Log, false),
+    s(P::GrHeightMin, "gr_height_min", "Height min", G::Spider, (1.0, 24.0, 6.0), " st", Linear, false),
+    s(P::GrHeightMax, "gr_height_max", "Height max", G::Spider, (1.0, 24.0, 6.0), " st", Linear, false),
+    s(P::GrRepeatsMin, "gr_repeats_min", "Repeats min", G::Spider, (1.0, 8.0, 3.0), "", Int, false),
+    s(P::GrRepeatsMax, "gr_repeats_max", "Repeats max", G::Spider, (1.0, 8.0, 3.0), "", Int, false),
+    s(P::GrDistMin, "gr_dist_min", "Distance min", G::Spider, (20.0, 2000.0, 250.0), " ms", Log, false),
+    s(P::GrDistMax, "gr_dist_max", "Distance max", G::Spider, (20.0, 2000.0, 250.0), " ms", Log, false),
+    s(P::GrOffsetMin, "gr_offset_min", "Offset min", G::Spider, (-24.0, 24.0, 0.0), " st", Linear, false),
+    s(P::GrOffsetMax, "gr_offset_max", "Offset max", G::Spider, (-24.0, 24.0, 0.0), " st", Linear, false),
+    s(P::GrBlurT, "gr_blur_t", "Blur time", G::Spider, (0.0, 1.0, 0.0), "", Linear, true),
+    s(P::GrBlurF, "gr_blur_f", "Blur freq", G::Spider, (0.0, 1.0, 0.0), "", Linear, true),
+    s(P::GrSnap, "gr_snap", "Snap offsets", G::Spider, (0.0, 1.0, 0.0), "", Choice(ON_OFF), false),
+    s(P::GrTune, "gr_tune", "Tune", G::Spider, (0.0, 1.0, 0.0), "", Linear, true),
+    s(P::FzOn, "fz_on", "Auto Freeze", G::Freezer, (0.0, 1.0, 0.0), "", Choice(ON_OFF), false),
+    s(P::FzLevel, "fz_level", "Level", G::Freezer, (0.0, 1.0, 0.7), "", Linear, true),
+    s(P::FzRate, "fz_rate", "Rate", G::Freezer, (0.25, 8.0, 0.5), " Hz", Log, false),
+    s(P::FzRoam, "fz_roam", "Roam", G::Freezer, (0.0, 1.0, 0.5), "", Linear, true),
+    s(P::FzBlend, "fz_blend", "Blend", G::Freezer, (0.0, 2.0, 1.0), "", Choice(SPIDER_BLENDS), false),
+    s(P::FzArmsMin, "fz_arms_min", "Arms min", G::Freezer, (1.0, 8.0, 1.0), "", Int, false),
+    s(P::FzArmsMax, "fz_arms_max", "Arms max", G::Freezer, (1.0, 8.0, 3.0), "", Int, false),
+    s(P::FzWidthMin, "fz_width_min", "Width min", G::Freezer, (10.0, 500.0, 120.0), " ms", Log, false),
+    s(P::FzWidthMax, "fz_width_max", "Width max", G::Freezer, (10.0, 500.0, 120.0), " ms", Log, false),
+    s(P::FzHeightMin, "fz_height_min", "Height min", G::Freezer, (1.0, 24.0, 4.0), " st", Linear, false),
+    s(P::FzHeightMax, "fz_height_max", "Height max", G::Freezer, (1.0, 24.0, 4.0), " st", Linear, false),
+    s(P::FzDecay, "fz_decay", "Decay", G::Freezer, (0.2, 30.0, 6.0), " s", Log, false),
+    s(P::FzBlurF, "fz_blur_f", "Blur freq", G::Freezer, (0.0, 1.0, 0.0), "", Linear, true),
+    s(P::FzTune, "fz_tune", "Tune", G::Freezer, (0.0, 1.0, 0.0), "", Linear, true),
+    s(P::ScRoot, "sc_root", "Root", G::Scale, (0.0, 11.0, 0.0), "", Choice(&scale::ROOTS), false),
+    s(P::ScScale, "sc_scale", "Scale", G::Scale, (0.0, 11.0, 1.0), "", Choice(&scale::NAMES), false),
 ];
 
 // the table order doesn't have to match the enum order, so look specs up through this
@@ -200,7 +299,7 @@ pub fn to_norm(s: &Spec, v: f32) -> f32 {
     let v = v.clamp(s.min, s.max);
     match s.scale {
         Scale::Log => (v / s.min).ln() / (s.max / s.min).ln(),
-        Scale::Linear | Scale::Int => (v - s.min) / (s.max - s.min),
+        Scale::Linear | Scale::Int | Scale::Choice(_) => (v - s.min) / (s.max - s.min),
     }
 }
 
@@ -209,13 +308,15 @@ pub fn from_norm(s: &Spec, n: f32) -> f32 {
     match s.scale {
         Scale::Log => s.min * (s.max / s.min).powf(n),
         Scale::Linear => s.min + n * (s.max - s.min),
-        Scale::Int => (s.min + n * (s.max - s.min)).round(),
+        Scale::Int | Scale::Choice(_) => (s.min + n * (s.max - s.min)).round(),
     }
 }
 
 /// Short display text for a value.
 pub fn format(s: &Spec, v: f32) -> String {
-    if s.percent {
+    if let Scale::Choice(names) = s.scale {
+        choice_name(names, v).to_string()
+    } else if s.percent {
         format!("{:.0}%", v * 100.0)
     } else if s.scale == Scale::Int {
         format!("{v:.0}")
@@ -225,6 +326,66 @@ pub fn format(s: &Spec, v: f32) -> String {
         format!("{v:.0}{}", s.unit.trim_start())
     } else {
         format!("{v:.2}{}", s.unit.trim_start())
+    }
+}
+
+/// The name of option `v` (rounded, clamped).
+pub fn choice_name(names: &[&'static str], v: f32) -> &'static str {
+    names[(v.round().max(0.0) as usize).min(names.len() - 1)]
+}
+
+fn blend(v: f32) -> SpiderBlend {
+    match v.round() as i32 {
+        0 => SpiderBlend::Replace,
+        2 => SpiderBlend::Add,
+        _ => SpiderBlend::Max,
+    }
+}
+
+/// Auto Freeze's settings from parameter values (it has no repeats, distance,
+/// offset, feedback or time blur; those keep their defaults).
+pub fn freezer(v: impl Fn(P) -> f32) -> SpiderParams {
+    SpiderParams {
+        on: v(P::FzOn) >= 0.5,
+        level: v(P::FzLevel),
+        rate: v(P::FzRate),
+        roam: v(P::FzRoam),
+        blend: blend(v(P::FzBlend)),
+        arms: (v(P::FzArmsMin), v(P::FzArmsMax)),
+        width_ms: (v(P::FzWidthMin), v(P::FzWidthMax)),
+        height_st: (v(P::FzHeightMin), v(P::FzHeightMax)),
+        decay: v(P::FzDecay),
+        blur_freq: v(P::FzBlurF),
+        tune: v(P::FzTune),
+        ..SpiderParams::freezer()
+    }
+}
+
+/// The key both spiders use.
+pub fn key(v: impl Fn(P) -> f32) -> Key {
+    Key::new(v(P::ScRoot), v(P::ScScale))
+}
+
+/// The spider settings from parameter values.
+pub fn spider(v: impl Fn(P) -> f32) -> SpiderParams {
+    SpiderParams {
+        on: v(P::GrOn) >= 0.5,
+        level: v(P::GrLevel),
+        rate: v(P::GrRate),
+        roam: v(P::GrRoam),
+        feedback: v(P::GrFeedback),
+        blend: blend(v(P::GrBlend)),
+        arms: (v(P::GrArmsMin), v(P::GrArmsMax)),
+        width_ms: (v(P::GrWidthMin), v(P::GrWidthMax)),
+        height_st: (v(P::GrHeightMin), v(P::GrHeightMax)),
+        repeats: (v(P::GrRepeatsMin), v(P::GrRepeatsMax)),
+        dist_ms: (v(P::GrDistMin), v(P::GrDistMax)),
+        offset_st: (v(P::GrOffsetMin), v(P::GrOffsetMax)),
+        blur_time: v(P::GrBlurT),
+        blur_freq: v(P::GrBlurF),
+        tune: v(P::GrTune),
+        snap: v(P::GrSnap) >= 0.5,
+        ..SpiderParams::default()
     }
 }
 
@@ -268,6 +429,9 @@ pub fn uniforms(v: impl Fn(P) -> f32, blend: BlendMode) -> Uniforms {
         scan_lines: v(P::ScanLines),
         scan_width: v(P::ScanWidth),
         scan_rate: v(P::ScanRate),
+        spider: spider(&v),
+        freezer: freezer(&v),
+        scale: key(&v),
         chain: Default::default(),
     }
 }
@@ -285,6 +449,8 @@ mod tests {
             P::SnapMax, P::SnapLevel, P::SnapRelease, P::Mix, P::Gain, P::PreDelay, P::DispTime,
             P::DispBands, P::DispShape, P::DispRate, P::Fold, P::FoldShape, P::FoldFloor, P::Dither,
             P::DitherLevels, P::Scan, P::ScanLines, P::ScanWidth, P::ScanRate,
+            P::GrOn, P::GrLevel, P::GrRate, P::GrRoam, P::GrFeedback, P::GrBlend, P::GrArmsMin, P::GrArmsMax, P::GrWidthMin, P::GrWidthMax, P::GrHeightMin, P::GrHeightMax, P::GrRepeatsMin, P::GrRepeatsMax, P::GrDistMin, P::GrDistMax, P::GrOffsetMin, P::GrOffsetMax, P::GrBlurT, P::GrBlurF,
+            P::GrSnap, P::GrTune, P::FzOn, P::FzLevel, P::FzRate, P::FzRoam, P::FzBlend, P::FzArmsMin, P::FzArmsMax, P::FzWidthMin, P::FzWidthMax, P::FzHeightMin, P::FzHeightMax, P::FzDecay, P::FzBlurF, P::FzTune, P::ScRoot, P::ScScale,
         ];
         assert_eq!(all.len(), COUNT);
         for p in all {
@@ -304,7 +470,7 @@ mod tests {
             for n in [0.0, 0.25, 0.5, 1.0] {
                 let v = from_norm(s, n);
                 assert!(v >= s.min - 1e-4 && v <= s.max + 1e-4);
-                if s.scale != Scale::Int {
+                if !s.scale.stepped() {
                     assert!((to_norm(s, v) - n).abs() < 1e-4, "{:?} {n}", s.p);
                 }
             }
@@ -331,5 +497,18 @@ mod tests {
         assert_eq!((u.fold, u.fold_shape, u.fold_floor_db), (d.fold, d.fold_shape, d.fold_floor_db));
         assert_eq!((u.dither, u.dither_levels), (d.dither, d.dither_levels));
         assert_eq!((u.scan, u.scan_lines, u.scan_width, u.scan_rate), (d.scan, d.scan_lines, d.scan_width, d.scan_rate));
+        assert_eq!(u.spider, d.spider);
+        assert_eq!(u.freezer, d.freezer);
+        assert_eq!(u.scale, d.scale);
+    }
+
+    #[test]
+    fn choices_show_their_names() {
+        assert_eq!(format(spec(P::GrBlend), 0.0), "Replace");
+        assert_eq!(format(spec(P::GrBlend), 2.0), "Add");
+        assert_eq!(format(spec(P::GrOn), 1.0), "On");
+        assert_eq!(from_norm(spec(P::GrBlend), 0.6), 1.0);
+        assert_eq!(format(spec(P::ScRoot), 9.0), "A");
+        assert_eq!(format(spec(P::ScScale), 9.0), "Minor pent.");
     }
 }

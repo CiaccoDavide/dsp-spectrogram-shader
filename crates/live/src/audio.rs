@@ -82,10 +82,12 @@ pub fn output_names() -> Vec<String> {
 }
 
 /// Pick a sample rate both devices support. An explicit request must be supported
-/// as given. Otherwise try the output's default rate, then 48k, 44.1k and 96k.
+/// as given. Otherwise try the input's current rate (so an audio interface is never
+/// asked to switch: some time out doing it), then the output's, then 48k, 44.1k and 96k.
 /// Ranges are inclusive (min, max) pairs.
 pub fn choose_rate(
     requested: Option<u32>,
+    in_current: Option<u32>,
     out_default: u32,
     out_ranges: &[(u32, u32)],
     in_ranges: &[(u32, u32)],
@@ -93,9 +95,18 @@ pub fn choose_rate(
     let ok = |r: u32, ranges: &[(u32, u32)]| ranges.iter().any(|&(lo, hi)| lo <= r && r <= hi);
     let candidates: Vec<u32> = match requested {
         Some(r) => vec![r],
-        None => vec![out_default, 48_000, 44_100, 96_000],
+        None => in_current.into_iter().chain([out_default, 48_000, 44_100, 96_000]).collect(),
     };
     candidates.into_iter().find(|&r| ok(r, out_ranges) && ok(r, in_ranges))
+}
+
+/// Add advice to a device error caused by a sample rate switch.
+fn rate_hint(msg: String, err: &str) -> String {
+    if err.contains("sample rate") {
+        format!("{msg}. Set both devices to the same sample rate in Audio MIDI Setup, or use the interface as the output too.")
+    } else {
+        msg
+    }
 }
 
 pub fn list_devices() -> String {
@@ -155,7 +166,8 @@ pub fn start(opts: &Options, shared: Arc<Shared>, columns: rtrb::Producer<Column
         .collect();
     let in_ranges: Vec<(u32, u32)> =
         in_configs.iter().map(|r| (r.min_sample_rate().0, r.max_sample_rate().0)).collect();
-    let sample_rate = choose_rate(opts.sample_rate, out_default.sample_rate().0, &out_ranges, &in_ranges)
+    let in_current = in_dev.default_input_config().ok().map(|c| c.sample_rate().0);
+    let sample_rate = choose_rate(opts.sample_rate, in_current, out_default.sample_rate().0, &out_ranges, &in_ranges)
         .ok_or_else(|| match opts.sample_rate {
             Some(r) => format!("'{in_name}' and '{out_name}' can't both run at {r} Hz."),
             None => format!("'{in_name}' and '{out_name}' have no sample rate in common."),
@@ -177,12 +189,13 @@ pub fn start(opts: &Options, shared: Arc<Shared>, columns: rtrb::Producer<Column
     let default_pick = if in_ch >= 2 { (0, 1) } else { (0, 0) };
     let pick = opts.channels.filter(|&(l, r)| l < in_ch && r < in_ch).unwrap_or(default_pick);
 
-    // one second of interleaved L/R pairs: plenty of room for Bluetooth bursts
-    let (mut prod, mut cons) = rtrb::RingBuffer::<f32>::new(2 * sample_rate as usize);
-
-    let sh_in = shared.clone();
-    let input = in_dev
-        .build_input_stream(
+    // a device switching its sample rate can time out and be ready a moment later: try twice
+    let mut attempt = 0;
+    let (input, mut cons) = loop {
+        // one second of interleaved L/R pairs: plenty of room for Bluetooth bursts
+        let (mut prod, cons) = rtrb::RingBuffer::<f32>::new(2 * sample_rate as usize);
+        let sh_in = shared.clone();
+        let built = in_dev.build_input_stream(
             &in_cfg,
             move |data: &[f32], info: &cpal::InputCallbackInfo| {
                 let t = info.timestamp();
@@ -200,8 +213,16 @@ pub fn start(opts: &Options, shared: Arc<Shared>, columns: rtrb::Producer<Column
             },
             |e| eprintln!("input stream error: {e}"),
             None,
-        )
-        .map_err(|e| format!("Could not open input '{in_name}': {e}"))?;
+        );
+        match built {
+            Ok(s) => break (s, cons),
+            Err(e) if attempt == 0 && e.to_string().contains("sample rate") => {
+                attempt += 1;
+                std::thread::sleep(std::time::Duration::from_secs(1));
+            }
+            Err(e) => return Err(rate_hint(format!("Could not open input '{in_name}' at {sample_rate} Hz: {e}"), &e.to_string())),
+        }
+    };
 
     let mut engine = Engine::new(2, sample_rate as f32, MAX_BLOCK, Some(columns), shared.triggers.clone());
     let mut left = vec![0.0f32; MAX_BLOCK];
@@ -284,7 +305,7 @@ pub fn start(opts: &Options, shared: Arc<Shared>, columns: rtrb::Producer<Column
             |e| eprintln!("output stream error: {e}"),
             None,
         )
-        .map_err(|e| format!("Could not open output '{out_name}' at {sample_rate} Hz: {e}"))?;
+        .map_err(|e| rate_hint(format!("Could not open output '{out_name}' at {sample_rate} Hz: {e}"), &e.to_string()))?;
 
     input.play().map_err(|e| e.to_string())?;
     output.play().map_err(|e| e.to_string())?;
@@ -328,13 +349,23 @@ mod tests {
     #[test]
     fn picks_the_first_common_rate() {
         // Bluetooth earbuds at 44.1k only, mic supports 44.1k and 48k
-        assert_eq!(choose_rate(None, 44_100, &[(44_100, 44_100)], &[(44_100, 48_000)]), Some(44_100));
+        assert_eq!(choose_rate(None, Some(48_000), 44_100, &[(44_100, 44_100)], &[(44_100, 48_000)]), Some(44_100));
         // the output default is unsupported by the input: fall back to 48k
-        assert_eq!(choose_rate(None, 96_000, &[(44_100, 96_000)], &[(8_000, 48_000)]), Some(48_000));
+        assert_eq!(choose_rate(None, None, 96_000, &[(44_100, 96_000)], &[(8_000, 48_000)]), Some(48_000));
         // an explicit rate must be supported as given
-        assert_eq!(choose_rate(Some(96_000), 48_000, &[(48_000, 48_000)], &[(8_000, 96_000)]), None);
-        assert_eq!(choose_rate(Some(48_000), 44_100, &[(44_100, 48_000)], &[(48_000, 48_000)]), Some(48_000));
+        assert_eq!(choose_rate(Some(96_000), Some(96_000), 48_000, &[(48_000, 48_000)], &[(8_000, 96_000)]), None);
+        assert_eq!(choose_rate(Some(48_000), Some(44_100), 44_100, &[(44_100, 48_000)], &[(48_000, 48_000)]), Some(48_000));
         // nothing in common
-        assert_eq!(choose_rate(None, 44_100, &[(44_100, 44_100)], &[(16_000, 16_000)]), None);
+        assert_eq!(choose_rate(None, Some(16_000), 44_100, &[(44_100, 44_100)], &[(16_000, 16_000)]), None);
+    }
+
+    #[test]
+    fn an_interface_keeps_its_own_rate() {
+        // an interface at 44.1k and the Mac's speakers at 48k, both able to do both:
+        // run at 44.1k so the interface isn't asked to switch (the speakers switch quickly)
+        let both = [(44_100, 192_000)];
+        assert_eq!(choose_rate(None, Some(44_100), 48_000, &both, &both), Some(44_100));
+        // the output can't do the interface's rate: use the output's
+        assert_eq!(choose_rate(None, Some(96_000), 48_000, &[(44_100, 48_000)], &both), Some(48_000));
     }
 }

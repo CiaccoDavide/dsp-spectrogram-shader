@@ -12,9 +12,10 @@
 
 use crate::frame::{wrap_phase, SpectralFrame};
 use crate::kernel::FrameCtx;
+use crate::kernels::phase::Diffuse;
 use crate::kernels::resize_zeroed;
 use realfft::num_complex::Complex32;
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::TAU;
 
 /// Physical slots. `Uniforms::snapshot_max` limits how many sound at once.
 pub const MAX_SNAPSHOTS: usize = 8;
@@ -41,6 +42,8 @@ struct Slot {
     mag: Vec<f32>,
     advance: Vec<f32>,
     phase: Vec<f32>,
+    /// Each bin's slow pitch drift (Diffusion), radians per frame.
+    drift: Vec<f32>,
     gain: f32,
     /// Held: true from capture until released.
     held: bool,
@@ -91,6 +94,7 @@ impl SnapshotBank {
             resize_zeroed(&mut s.mag, bins);
             resize_zeroed(&mut s.advance, bins);
             resize_zeroed(&mut s.phase, bins);
+            resize_zeroed(&mut s.drift, bins);
             s.gain = 0.0;
             s.held = false;
             s.muted = false;
@@ -105,7 +109,7 @@ impl SnapshotBank {
     /// held snapshots keep their pitch and level. Must not allocate.
     pub fn reconfigure(&mut self, hop_ratio: f32, gain_ratio: f32) {
         for s in &mut self.slots {
-            s.advance.iter_mut().for_each(|a| *a *= hop_ratio);
+            s.advance.iter_mut().chain(s.drift.iter_mut()).for_each(|a| *a *= hop_ratio);
             s.mag.iter_mut().for_each(|m| *m *= gain_ratio);
         }
         self.advance.iter_mut().for_each(|a| *a *= hop_ratio);
@@ -200,6 +204,7 @@ impl SnapshotBank {
         s.mag.copy_from_slice(&frame.mag);
         s.advance.copy_from_slice(&self.advance);
         s.phase.copy_from_slice(&frame.phase);
+        s.drift.fill(0.0);
         s.gain = 0.0;
         s.held = true;
         s.muted = false;
@@ -238,7 +243,7 @@ impl SnapshotBank {
         // release: an exponential fade, 60 dB over `snapshot_release` seconds, which sounds
         // like a natural decay rather than a cut
         let release = 10f32.powf(-3.0 * ctx.frame_seconds() / u.snapshot_release.max(0.01));
-        let jitter = u.diffusion.clamp(0.0, 1.0) * PI;
+        let diffuse = Diffuse::new(u.diffusion, ctx.frame_seconds());
         for i in 0..self.slots.len() {
             if !self.slots[i].sounding() {
                 continue;
@@ -266,9 +271,15 @@ impl SnapshotBank {
             }
             let g = level * self.slots[i].gain * ctx.noise_gain;
             for k in 0..frame.bins() {
-                let r = self.rand_bipolar();
+                let jitter = if diffuse.is_off() {
+                    0.0
+                } else {
+                    let r1 = if diffuse.drifts() { self.rand_bipolar() } else { 0.0 };
+                    let r2 = if diffuse.washes() { self.rand_bipolar() } else { 0.0 };
+                    diffuse.step(&mut self.slots[i].drift[k], r1, r2)
+                };
                 let s = &mut self.slots[i];
-                s.phase[k] = wrap_phase(s.phase[k] + s.advance[k] + jitter * r);
+                s.phase[k] = wrap_phase(s.phase[k] + s.advance[k] + jitter);
                 let c = Complex32::from_polar(frame.mag[k], frame.phase[k])
                     + Complex32::from_polar(g * s.mag[k], s.phase[k]);
                 frame.mag[k] = c.norm();

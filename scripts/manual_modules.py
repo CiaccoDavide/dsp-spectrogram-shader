@@ -35,7 +35,7 @@ MODULES = [
      "that falls 60 dB in <b>Decay</b> seconds, darker at the top with <b>Damping</b>.",
      [("Decay (RT60)", "0.1–30 s (3 s)", "The time for the tail to fall by 60 dB: the length of the fade along the time axis. Under a second sounds like a room; above 10 s, like a cathedral or a pad."),
       ("Damping", "0–100% (30%)", "High frequencies fade faster than low ones, like air and wall absorption. 0% keeps the tail bright."),
-      ("Diffusion", "0–100% (100%)", "The phase of the tail. At 0% each frequency keeps its exact phase and the tail rings like a tuned, metallic resonator. At 100% the phase is randomized and the tail becomes a smooth, dense wash, like a real room.")], None),
+      ("Diffusion", "0–100% (35%)", "The phase of the tail. At 0% each frequency keeps its exact phase and rings like a tuned, metallic resonator. Up to 70% each partial drifts slowly in pitch: notes ring on at their pitch, chorused like a hall, and fade over the Decay. Above 70% random phase takes over, and at 100% the tail is a smooth, dense noise wash.")], None),
     ("freeze", "Freeze", "var(--ice)", "Row 1 · after the loop",
      "A snapshot captures one column, magnitudes and each bin's true pitch, and plays it back on every frame, so it rings for as long as you like. "
      "In the picture, the column taken just after the first click becomes a steady band under the clicks that follow.",
@@ -97,6 +97,38 @@ MODULES = [
       ("Lines", "1–24 /oct (6)", "Stripe spacing, per octave."),
       ("Width", "0–100% (50%)", "Stripe width. The edges are soft, so it doesn't buzz."),
       ("Scroll", "±4 Hz (0)", "Moves the stripes up (+) or down (−) the spectrum, endlessly: a barber-pole phaser.")], None),
+    ("granular", "Granular", "var(--spider)", "Row 1 · before Output",
+     "The granular spider: a glowing bot that walks over the wet spectrogram, grabs rectangular fragments of it with its arms, and places copies of them later in time, "
+     "like a granular delay drawn on the image. Its settings live in a modal: click its card. "
+     "In the picture each click is copied three times, 100 ms apart, each copy a fourth higher than the last.",
+     [("⏻", "Off / On (Off)", "Switches the spider on. Off, the sound is bit-for-bit untouched."),
+      ("Level", "0–100% (70%)", "How loud the copies are."),
+      ("Rate", "0.25–8 Hz (1 Hz)", "Grabs per second."),
+      ("Roam", "0–100% (50%)", "How fast and how restlessly the spider walks toward the loud part of the spectrum near it. 0 keeps it still."),
+      ("Feedback", "0–100% (0%)", "How much of the copies can be grabbed again: echoes of echoes. Bounded, so it never runs away."),
+      ("Blend", "Replace / Max / Add (Max)", "How a copy lands. <b>Replace</b> pastes it over what's there (abrupt cut-ups), <b>Max</b> keeps the louder of the two, <b>Add</b> mixes them."),
+      ("Arms", "1–8 (2–4)", "Fragments per grab, fanned out up to an octave above and below the spider."),
+      ("Width", "10–500 ms (60 ms)", "How long each fragment is."),
+      ("Height", "1–24 st (6 st)", "How tall each fragment is."),
+      ("Repeats", "1–8 (3)", "How many times each fragment is placed again."),
+      ("Distance", "20–2000 ms (250 ms)", "Time between one copy and the next."),
+      ("Offset", "±24 st (0)", "Pitch shift added at each repeat: +5 st makes a rising staircase of fourths."),
+      ("Blur time, Blur freq", "0–100% (0%)", "Soften each fragment along time and frequency before it is placed. At 0 it is placed as is: hard edges, glitchy.")], None),
+    ("auto-freeze", "Auto Freeze", "var(--ice)", "Row 1 · under Granular",
+     "The granular spider's twin, in ice blue. It walks and grabs the same way, but each arm <b>freezes</b> its band where it found it: the band keeps ringing at its own pitch, "
+     "fading in over 20 ms and falling 60 dB over <b>Decay</b>, like an automatic, band-limited Freeze. Up to 16 bands are held at once; when it is full, the quietest one gives way. "
+     "In the picture it freezes a 6-semitone band of each click and lets it ring out over 1.5 s.",
+     [("⏻", "Off / On (Off)", "Switches Auto Freeze on. Off, the sound is bit-for-bit untouched."),
+      ("Level", "0–100% (70%)", "How loud the held bands are."),
+      ("Rate", "0.25–8 Hz (0.5 Hz)", "Grabs per second."),
+      ("Roam", "0–100% (50%)", "How fast and how restlessly it walks toward loud areas. 0 keeps it still."),
+      ("Decay", "0.2–30 s (6 s)", "Time for a held band to fall 60 dB."),
+      ("Blend", "Replace / Max / Add (Max)", "How a held band sits on the image: over it, the louder of the two, or mixed in."),
+      ("Arms", "1–8 (1–3)", "Bands per grab, fanned out up to an octave around the spider."),
+      ("Width", "10–500 ms (120 ms)", "How much time each band averages before it is held: short is a snapshot, long is smooth."),
+      ("Height", "1–24 st (4 st)", "How tall each band is."),
+      ("Blur freq", "0–100% (0%)", "Feathers the band's top and bottom edges."),
+      ("Diffusion", "Time blur card", "As for Freeze: 0 holds a still drone, the middle a slowly chorused one, 100% a smooth noise pad.")], None),
 ]
 
 PICTURES_HTML = ('<p class="small">The pictures: a metronome click track (an impulse plus a short 1 kHz ping, 1.5 kHz on the first beat) '
@@ -110,7 +142,7 @@ DECAY_HTML = '''  <h3>How the decay works</h3>
   <p>On every frame, each frequency bin of the previous output is multiplied by the gain that makes a 60 dB fall take exactly <b>Decay</b> seconds, then combined with the new input using <b>Blend</b>. In tests, the measured RT60 lands within 10% of the setting in every FFT size and window mode.</p>
   <div class="note memo" data-label="TIPS">
     <ul>
-      <li>For a natural reverb, keep <b>Diffusion</b> high and add a little <b>Damping</b>. For resonant, metallic effects on drums, bring <b>Diffusion</b> down to 20–40%.</li>
+      <li>For a hall that sustains notes (guitar, keys, voice), keep <b>Diffusion</b> around 30–50% and add a little <b>Damping</b>; try the <b>Guitar Hall</b> preset. Above 70% the tail turns into a noise wash; at 0% it rings like metal.</li>
       <li><b>Glide</b> at ±3–8 st/s with a long decay gives rising smoke or falling ghosts. Combine a little <b>Smear</b> to soften the steps.</li>
       <li>With <b>Blend</b> set to <b>Sum</b>, long decays build up more. Lower <b>Mix</b> or <b>Output</b> to compensate.</li>
     </ul>
@@ -130,7 +162,7 @@ DECAY_MD = '''#### How the decay works
 On every frame, each frequency bin of the previous output is multiplied by the gain that makes a 60 dB fall take exactly **Decay** seconds, then combined with the new input using **Blend**. In tests, the measured RT60 lands within 10% of the setting in every FFT size and window mode.
 
 > **Tips**
-> - For a natural reverb, keep **Diffusion** high and add a little **Damping**. For resonant, metallic effects on drums, bring **Diffusion** down to 20–40%.
+> - For a hall that sustains notes (guitar, keys, voice), keep **Diffusion** around 30–50% and add a little **Damping**; try the **Guitar Hall** preset. Above 70% the tail turns into a noise wash; at 0% it rings like metal.
 > - **Glide** at ±3–8 st/s with a long decay gives rising smoke or falling ghosts. Combine a little **Smear** to soften the steps.
 > - With **Blend** set to **Sum**, long decays build up more. Lower **Mix** or **Output** to compensate.
 
@@ -163,6 +195,101 @@ LOOP_HTML = ('  <div class="chap"><div class="num">5</div><div><div class="kicke
 LOOP_MD = ("### The feedback loop, Freeze and Output\n\nThe two cards inside the **Feedback loop** bracket shape the tail. Everything there runs again on every repeat, "
            "so small settings add up over time. Freeze and Output sit after the loop.\n")
 
+SPIDER_INTRO_HTML = ('  <h2 class="bar" style="margin-top:0">The spiders</h2>\n'
+                     '  <p>The last stage before Output works on the finished wet image. It is not part of the rack: two spiders, <b>Granular</b> and <b>Auto Freeze</b>, '
+                     'have small cards stacked at the end of row 1, each with a summary of its settings. Both can run at once. On the spectrogram you can watch them work.</p>\n')
+SPIDER_INTRO_MD = ("### The spiders\n\nThe last stage before Output works on the finished wet image. It is not part of the rack: its cards always sit "
+                   "at the end of row 1: two spiders, **Granular** and **Auto Freeze**, have small cards stacked there, each with a summary of its settings. "
+                   "Both can run at once. On the spectrogram you can watch them work.\n")
+SPIDER_HTML = '''  <div class="shot" style="width:56%;margin:1mm auto 3mm"><img src="fx/granular-modal.png" alt="The granular spider's settings"></div>
+  <p class="cap" style="margin-top:-2mm">The settings modal. Esc, a click outside or <b>Done</b> closes it; <b>Reset</b> puts the spider's settings back to their defaults (it stays on or off, and the key is kept).</p>
+  <h3>Fixed or random</h3>
+  <p>Each fragment setting (Arms, Width, Height, Repeats, Distance, Offset) has a <b>Fixed</b> / <b>Rand</b> switch. Fixed shows one knob. Rand shows <b>Min</b> and <b>Max</b>, and each fragment draws its own value between them; the bar under the switch shows the range. On the card a random setting reads as <b>a–b</b>.</p>
+  <h3>On the spectrogram</h3>
+  <div class="shot" style="width:84%;margin:1mm auto 2mm"><img src="../media/screenshot-spider.png" alt="The granular spider on the spectrogram"></div>
+  <ul>
+    <li>The <b>orb</b> is the spider. It roams the top-right corner of the image on its own (where it floats has nothing to do with where it grabs) and pings at each grab.</li>
+    <li>Every area it takes gets a <b>solid box</b>, exactly over that part of the image.</li>
+    <li>Every copy gets a <b>dotted box</b> where it will land, as soon as it is scheduled: it waits off the right edge and scrolls in with the copy.</li>
+    <li>A straight line ties each box to the orb, solid or dotted like the box, and another ties each copy back to its source. Lines fade after a few seconds; boxes stay until they scroll off.</li>
+    <li>The <b>overlay</b> slider (in the spectrogram header, and at the bottom of both spider modals) sets how strongly all this is drawn (double-click for 100%). <b>Tags</b> (off by default) labels each box: <b>12b E5–G#5</b> is arm b of grab 12 and the notes it covers, <b>12b·2 +5st +250ms</b> its second copy and how far it was shifted and delayed, <b>7a hold C6 −12dB</b> a frozen band's note and level, and <b>lost</b> an arm that found no free slot.</li>
+  </ul>
+  <div class="note memo" data-label="TIPS">
+    <ul>
+      <li>For echoes, use Max, a little blur, and Distance on the beat (250 ms is an eighth note at 120 BPM).</li>
+      <li>For stutters and cut-ups, use Replace, no blur, and random Width and Distance.</li>
+      <li>Offset with a few Repeats makes arpeggios out of single hits; Feedback keeps them climbing.</li>
+    </ul>
+  </div>
+'''
+SPIDER_MD = '''<img src="manual/fx/granular-modal.png" alt="The granular spider's settings" width="560">
+
+The settings modal. Esc, a click outside or **Done** closes it; **Reset** puts the spider's settings back to their defaults (it stays on or off, and the key is kept).
+
+#### Fixed or random
+
+Each fragment setting (Arms, Width, Height, Repeats, Distance, Offset) has a **Fixed** / **Rand** switch. Fixed shows one knob. Rand shows **Min** and **Max**, and each fragment draws its own value between them; the bar under the switch shows the range. On the card a random setting reads as **a–b**.
+
+#### On the spectrogram
+
+<img src="media/screenshot-spider.png" alt="The granular spider on the spectrogram" width="700">
+
+- The **orb** is the spider. It roams the top-right corner of the image on its own (where it floats has nothing to do with where it grabs) and pings at each grab.
+- Every area it takes gets a **solid box**, exactly over that part of the image.
+- Every copy gets a **dotted box** where it will land, as soon as it is scheduled: it waits off the right edge and scrolls in with the copy.
+- A straight line ties each box to the orb, solid or dotted like the box, and another ties each copy back to its source. Lines fade after a few seconds; boxes stay until they scroll off.
+- The **overlay** slider (in the spectrogram header, and at the bottom of both spider modals) sets how strongly all this is drawn (double-click for 100%). **Tags** (off by default) labels each box: **12b E5–G#5** is arm b of grab 12 and the notes it covers, **12b·2 +5st +250ms** its second copy and how far it was shifted and delayed, **7a hold C6 −12dB** a frozen band's note and level, and **lost** an arm that found no free slot.
+
+> **Tips**
+> - For echoes, use Max, a little blur, and Distance on the beat (250 ms is an eighth note at 120 BPM).
+> - For stutters and cut-ups, use Replace, no blur, and random Width and Distance.
+> - Offset with a few Repeats makes arpeggios out of single hits; Feedback keeps them climbing.
+'''
+
+SCALE_HTML = '''  <h2 class="bar" style="margin-top:0">Scales</h2>
+  <p>Both spiders can put what they grab in key. The key (a <b>root</b> and one of 12 <b>scales</b>) is shared: set it in either modal.</p>
+  <div class="shot" style="width:56%;margin:1mm auto 3mm"><img src="fx/auto-freeze-modal.png" alt="Auto Freeze's settings"></div>
+  <table>
+    <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
+    <tr><td class="n">Root</td><td class="r">C … B (C)</td><td>The key's root note.</td></tr>
+    <tr><td class="n">Scale</td><td class="r">12 scales (Major)</td><td>Chromatic, Major, Minor, Harmonic minor, Dorian, Phrygian, Lydian, Mixolydian, Major and Minor pentatonic, Blues, Whole tone.</td></tr>
+    <tr><td class="n">Tune</td><td class="r">0–100% (0%), each spider</td><td>Moves each grabbed partial toward the nearest note of the scale: at 100% every partial lands on a note, like a spectral autotune. 0 leaves the pitch alone.</td></tr>
+    <tr><td class="n">Snap offsets</td><td class="r">Off / On (Off), Granular</td><td>Rounds each repeat's pitch offset to an interval of the scale, counted from the root. +5 st × 3 in C major lands at +5, +9, +14.</td></tr>
+  </table>
+  <h3>On the spectrogram</h3>
+  <ul>
+    <li>Auto Freeze's <b>orb</b> is ice blue and roams the same corner. A solid box marks each area it averaged.</li>
+    <li>Each <b>held band</b> is a dotted box from where it was frozen to the right edge, and dims as it decays.</li>
+  </ul>
+  <div class="note memo" data-label="TIPS">
+    <ul>
+      <li>Low Diffusion and a long Decay turn a passing chord into a drone; high Diffusion into a pad.</li>
+      <li>Tune 100% on a pentatonic scale makes anything sound like a chord: try it on noise.</li>
+      <li>Auto Freeze with Replace and short Decay gives stuttering, held glitches.</li>
+    </ul>
+  </div>
+'''
+SCALE_MD = '''### Scales
+
+Both spiders can put what they grab in key. The key (a **root** and one of 12 **scales**) is shared: set it in either modal.
+
+<img src="manual/fx/auto-freeze-modal.png" alt="Auto Freeze's settings" width="560">
+
+| Control | Range (default) | What it does |
+|---|---|---|
+| Root | C … B (C) | The key's root note. |
+| Scale | 12 scales (Major) | Chromatic, Major, Minor, Harmonic minor, Dorian, Phrygian, Lydian, Mixolydian, Major and Minor pentatonic, Blues, Whole tone. |
+| Tune | 0–100% (0%), each spider | Moves each grabbed partial toward the nearest note of the scale: at 100% every partial lands on a note, like a spectral autotune. 0 leaves the pitch alone. |
+| Snap offsets | Off / On (Off), Granular | Rounds each repeat's pitch offset to an interval of the scale, counted from the root. +5 st × 3 in C major lands at +5, +9, +14. |
+
+On the spectrogram, Auto Freeze's orb is ice blue and roams the same corner. A solid box marks each area it averaged; each held band is a dotted box from where it was frozen to the right edge, and dims as it decays.
+
+> **Tips**
+> - Low Diffusion and a long Decay turn a passing chord into a drone; high Diffusion into a pad.
+> - Tune 100% on a pentatonic scale makes anything sound like a chord: try it on noise.
+> - Auto Freeze with Replace and short Decay gives stuttering, held glitches.
+'''
+
 # pages: (attributes, [items]); an item is a module name or a ("raw", html) block
 PAGES = [
     ('data-chapter="5"', [("raw", LOOP_HTML), ("raw", "  " + PICTURES_HTML + "\n"), "feedback"]),
@@ -173,11 +300,16 @@ PAGES = [
     ("", ["geometry", "glow"]),
     ('data-anchor="fx2"', [("raw", FX2_HTML), "displace", "fold"]),
     ("", ["dither", "scanlines"]),
+    ('data-anchor="granular"', [("raw", SPIDER_INTRO_HTML), "granular"]),
+    ("", [("raw", SPIDER_HTML)]),
+    ("", ["auto-freeze"]),
+    ('data-anchor="scales"', [("raw", SCALE_HTML)]),
 ]
 # the Markdown keeps the same order, with these headings and blocks in between
 MD_ORDER = [("raw", LOOP_MD), ("raw", PICTURES_MD + "\n"), "feedback", "time-blur", "freeze", "output", ("raw", DECAY_MD),
             ("raw", IMAGE_FX_MD), "edges", "shape", "pixelate", "posterize", "geometry", "glow",
-            ("raw", FX2_MD), "displace", "fold", "dither", "scanlines"]
+            ("raw", FX2_MD), "displace", "fold", "dither", "scanlines", ("raw", SPIDER_INTRO_MD), "granular", ("raw", SPIDER_MD),
+            "auto-freeze", ("raw", SCALE_MD)]
 
 
 def shows():

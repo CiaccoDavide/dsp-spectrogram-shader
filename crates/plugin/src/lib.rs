@@ -51,7 +51,7 @@ pub enum InputParam {
 }
 
 /// UI state saved with the host project, next to the parameters.
-#[derive(Default, Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UiPersist {
     /// Name of the selected preset.
     pub preset: Option<String>,
@@ -59,6 +59,22 @@ pub struct UiPersist {
     /// The experimental "Loop FX" zone is shown.
     #[serde(default)]
     pub loop_fx: bool,
+    /// Opacity of the spiders' drawing on the spectrogram.
+    #[serde(default = "full")]
+    pub overlay: f32,
+    /// The spiders' boxes are tagged.
+    #[serde(default)]
+    pub tags: bool,
+}
+
+fn full() -> f32 {
+    1.0
+}
+
+impl Default for UiPersist {
+    fn default() -> Self {
+        Self { preset: None, palette: String::new(), loop_fx: false, overlay: 1.0, tags: false }
+    }
 }
 
 /// The persisted UI state, plus a counter bumped whenever the host restores it,
@@ -115,10 +131,16 @@ pub struct BlurParams {
 fn float_param(s: &Spec) -> FloatParam {
     let range = match s.scale {
         Scale::Log => FloatRange::Skewed { min: s.min, max: s.max, factor: FloatRange::skew_factor(-2.0) },
-        Scale::Linear | Scale::Int => FloatRange::Linear { min: s.min, max: s.max },
+        Scale::Linear | Scale::Int | Scale::Choice(_) => FloatRange::Linear { min: s.min, max: s.max },
     };
     let p = FloatParam::new(s.name, s.default, range);
-    if s.percent {
+    if let Scale::Choice(names) = s.scale {
+        p.with_step_size(1.0)
+            .with_value_to_string(Arc::new(move |v| specs::choice_name(names, v).to_string()))
+            .with_string_to_value(Arc::new(move |t| {
+                names.iter().position(|n| n.eq_ignore_ascii_case(t.trim())).map(|i| i as f32).or_else(|| t.trim().parse().ok())
+            }))
+    } else if s.percent {
         p.with_unit(" %")
             .with_value_to_string(formatters::v2s_f32_percentage(0))
             .with_string_to_value(formatters::s2v_f32_percentage())
@@ -377,7 +399,7 @@ mod tests {
     #[test]
     fn ui_state_survives_a_project_save_and_load() {
         let a = BlurParams::default();
-        *a.persist.state.lock().unwrap() = UiPersist { preset: Some("Cathedral".into()), palette: "Aurora".into(), loop_fx: true };
+        *a.persist.state.lock().unwrap() = UiPersist { preset: Some("Cathedral".into()), palette: "Aurora".into(), loop_fx: true, overlay: 0.4, tags: true };
         let mut chain = ChainOrder::default();
         chain.move_to(spectral_core::order::GLOW, 1);
         chain.set_in_loop(spectral_core::order::PIXELATE, true);

@@ -13,10 +13,10 @@
 //! * `disp_rate`: how often the random pattern re-rolls, in Hz (0 = fixed).
 
 use crate::frame::wrap_phase;
+use crate::history::History;
 use crate::kernel::{FrameCtx, PostKernel, REF_FRAME_SECONDS};
 use crate::kernels::resize_zeroed;
 use crate::SpectralFrame;
-use std::f32::consts::TAU;
 
 /// Longest delay, in seconds.
 pub const MAX_SECONDS: f32 = 1.0;
@@ -26,26 +26,12 @@ const F_LOW: f32 = 30.0;
 /// Time for a band's delay to glide to a new value, in seconds.
 const GLIDE_SECONDS: f32 = 0.08;
 
-/// History length in columns: the longest delay plus room for interpolation.
-fn columns() -> usize {
-    (MAX_SECONDS / REF_FRAME_SECONDS).ceil() as usize + 3
-}
-
 pub struct Displace {
     bins: usize,
-    /// `columns() × bins` magnitudes and phase advances (per reference frame), ring-ordered.
-    mag: Vec<f32>,
-    adv: Vec<f32>,
-    /// Ring slot of the newest column.
-    head: usize,
-    /// Columns recorded so far (saturates at the ring size).
-    filled: usize,
-    /// Time since the newest column was recorded, in seconds.
-    since: f32,
-    prev_phase: Vec<f32>,
-    cur_adv: Vec<f32>,
+    /// Past columns on the reference grid.
+    history: History,
     acc: Vec<f32>,
-    /// Current and target delay per band, in seconds.
+    /// Current delay per band, in seconds.
     delay: [f32; MAX_BANDS],
     random: [f32; MAX_BANDS],
     primed: bool,
@@ -57,13 +43,7 @@ impl Default for Displace {
     fn default() -> Self {
         Self {
             bins: 0,
-            mag: Vec::new(),
-            adv: Vec::new(),
-            head: 0,
-            filled: 0,
-            since: 0.0,
-            prev_phase: Vec::new(),
-            cur_adv: Vec::new(),
+            history: History::default(),
             acc: Vec::new(),
             delay: [0.0; MAX_BANDS],
             random: [0.0; MAX_BANDS],
@@ -100,50 +80,19 @@ impl Displace {
             r + ((1.0 - up) - r) * (-shape).min(1.0)
         }
     }
-
-    /// Record the current column (`self.cur_adv` holds its phase advances).
-    fn record(&mut self, mag: &[f32], hop_ratio: f32) {
-        let cols = columns();
-        self.head = (self.head + 1) % cols;
-        let o = self.head * self.bins;
-        self.mag[o..o + self.bins].copy_from_slice(mag);
-        // store the advance per reference frame, so reads at any hop scale it back
-        for (d, a) in self.adv[o..o + self.bins].iter_mut().zip(&self.cur_adv) {
-            *d = a / hop_ratio;
-        }
-        self.filled = (self.filled + 1).min(cols);
-    }
-
-    /// Magnitude and phase advance (per reference frame) of bin `k`, `cols_back` columns ago.
-    fn read(&self, k: usize, cols_back: f32) -> (f32, f32) {
-        let cols = columns();
-        let back = cols_back.clamp(0.0, (self.filled.max(1) - 1) as f32);
-        let i = back.floor() as usize;
-        let t = back - i as f32;
-        let slot = |n: usize| ((self.head + cols - (n % cols)) % cols) * self.bins + k;
-        let (a, b) = (slot(i), slot((i + 1).min(self.filled.max(1) - 1)));
-        (self.mag[a] + (self.mag[b] - self.mag[a]) * t, self.adv[a] + (self.adv[b] - self.adv[a]) * t)
-    }
 }
 
 impl PostKernel for Displace {
     fn reset(&mut self, bins: usize) {
         self.bins = bins;
-        resize_zeroed(&mut self.mag, columns() * bins);
-        resize_zeroed(&mut self.adv, columns() * bins);
-        resize_zeroed(&mut self.prev_phase, bins);
-        resize_zeroed(&mut self.cur_adv, bins);
+        self.history.reset(bins, MAX_SECONDS);
         resize_zeroed(&mut self.acc, bins);
-        self.head = 0;
-        self.filled = 0;
-        self.since = 0.0;
         self.primed = false;
         self.reroll_t = 0.0;
     }
 
     fn reconfigure(&mut self, _hop_ratio: f32, gain_ratio: f32) {
-        // advances are stored per reference frame, so only the levels change
-        self.mag.iter_mut().for_each(|m| *m *= gain_ratio);
+        self.history.reconfigure(gain_ratio);
     }
 
     fn process(&mut self, ctx: &FrameCtx, _dry: &SpectralFrame, frame: &mut SpectralFrame) {
@@ -152,25 +101,9 @@ impl PostKernel for Displace {
         if n != self.bins {
             return;
         }
-        // measure each bin's true phase advance over this hop
-        let bin_advance = TAU * ctx.hop as f32 / ctx.fft_size as f32;
-        for j in 0..n {
-            let expected = bin_advance * j as f32;
-            self.cur_adv[j] = expected + wrap_phase(frame.phase[j] - self.prev_phase[j] - expected);
-            self.prev_phase[j] = frame.phase[j];
-        }
-        // record on the fixed time grid
+        // measure each bin's true phase advance and record on the fixed time grid
+        self.history.push(ctx, &frame.mag, &frame.phase);
         let hop_ratio = ctx.frame_ratio();
-        if self.filled == 0 {
-            self.record(&frame.mag, hop_ratio);
-            self.since = 0.0;
-        } else {
-            self.since += ctx.frame_seconds();
-            while self.since >= REF_FRAME_SECONDS {
-                self.record(&frame.mag, hop_ratio);
-                self.since -= REF_FRAME_SECONDS;
-            }
-        }
 
         let time = (u.disp_time / 1000.0).clamp(0.0, MAX_SECONDS);
         let bands = (u.disp_bands.round() as usize).clamp(1, MAX_BANDS);
@@ -205,7 +138,7 @@ impl PostKernel for Displace {
                 self.acc[k] = frame.phase[k];
                 continue;
             }
-            let (m, adv) = self.read(k, (d - self.since).max(0.0) / REF_FRAME_SECONDS);
+            let (m, adv) = self.history.read(k, (d - self.history.since()).max(0.0) / REF_FRAME_SECONDS);
             frame.mag[k] = m;
             self.acc[k] = wrap_phase(self.acc[k] + adv * hop_ratio);
             frame.phase[k] = self.acc[k];

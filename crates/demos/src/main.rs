@@ -50,6 +50,7 @@ const SAMPLES: &[Sample] = &[
     Sample { stem: "guitar-init", source: "guitar", preset: Some("Init"), snapshots: &[] },
     Sample { stem: "guitar-small-room", source: "guitar", preset: Some("Small Room"), snapshots: &[] },
     Sample { stem: "drums-plate-tail", source: "drums", preset: Some("Plate Tail"), snapshots: &[] },
+    Sample { stem: "guitar-hall", source: "guitar", preset: Some("Guitar Hall"), snapshots: &[] },
     Sample { stem: "guitar-cathedral", source: "guitar", preset: Some("Cathedral"), snapshots: &[] },
     Sample { stem: "synth-endless-pad", source: "synth", preset: Some("Endless Pad"), snapshots: &[] },
     Sample { stem: "drums-tape-slap", source: "drums", preset: Some("Tape Slap"), snapshots: &[] },
@@ -78,6 +79,12 @@ const SAMPLES: &[Sample] = &[
     Sample { stem: "synth-barber-pole", source: "synth", preset: Some("Barber Pole"), snapshots: &[] },
     Sample { stem: "guitar-dissolve", source: "guitar", preset: Some("Dissolve"), snapshots: &[] },
     Sample { stem: "guitar-frozen", source: "guitar", preset: Some("Frozen Drone"), snapshots: &[0.45, 1.6, 2.75] },
+    Sample { stem: "drums-spider-echoes", source: "drums", preset: Some("Spider Echoes"), snapshots: &[] },
+    Sample { stem: "drums-glitch-spider", source: "drums", preset: Some("Glitch Spider"), snapshots: &[] },
+    Sample { stem: "guitar-rising-swarm", source: "guitar", preset: Some("Rising Swarm"), snapshots: &[] },
+    Sample { stem: "guitar-frozen-web", source: "guitar", preset: Some("Frozen Web"), snapshots: &[] },
+    Sample { stem: "synth-crystal-choir", source: "synth", preset: Some("Crystal Choir"), snapshots: &[] },
+    Sample { stem: "drums-scale-runner", source: "drums", preset: Some("Scale Runner"), snapshots: &[] },
 ];
 
 /// Run `input` (mono) through the engine with `preset`, firing snapshots at the given times.

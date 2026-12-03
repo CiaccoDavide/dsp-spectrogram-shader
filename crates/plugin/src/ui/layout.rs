@@ -80,6 +80,7 @@ pub fn draw(ctx: &egui::Context, acc: &impl ParamAccess, gui: &mut Gui, footer: 
         });
 
     preset_bar::naming_dialog(ctx, acc, gui);
+    super::spider::modal(ctx, acc, gui);
 }
 
 /// The frame and title row every card shares. Returns the title row.
@@ -142,7 +143,34 @@ fn spectrogram_card(ui: &mut egui::Ui, acc: &impl ParamAccess, gui: &mut Gui, re
         let wet = acc.triggers().wet_delay_ms();
         ui.label(egui::RichText::new(format!("wet +{wet:.1} ms")).font(theme::mono(9.5)).color(theme::MUTED))
             .on_hover_text("Delay of the wet signal (Pre-delay, or the shortest the FFT size allows)");
+        // the spiders' drawing: how visible, and whether the boxes are tagged
+        ui.add_space(16.0);
+        if small_chip_tip(ui, "Tags", gui.view.tags, theme::SPIDER, "Tag the spiders' boxes: which grab and arm (12b), the notes an area spans, and each copy's repeat, pitch offset and delay") {
+            gui.view.tags = !gui.view.tags;
+        }
+        ui.add_space(4.0);
+        ui.label(egui::RichText::new(format!("{:>3.0}%", gui.view.overlay * 100.0)).font(theme::mono(9.5)).color(theme::MUTED));
+        opacity_slider(ui, &mut gui.view.overlay);
+        ui.label(egui::RichText::new("overlay").font(theme::mono(9.5)).color(theme::MUTED))
+            .on_hover_text("Opacity of the spiders' orbs, boxes and lines");
     });
+}
+
+/// A small horizontal slider for the spiders' drawing opacity (0 hides it). Double-click resets it.
+pub(super) fn opacity_slider(ui: &mut egui::Ui, v: &mut f32) {
+    let (r, resp) = ui.allocate_exact_size(vec2(80.0, TITLE_H), Sense::click_and_drag());
+    let track = Rect::from_center_size(r.center(), vec2(r.width(), 4.0));
+    if resp.double_clicked() {
+        *v = 1.0;
+    } else if let Some(pos) = resp.interact_pointer_pos().filter(|_| resp.dragged() || resp.clicked()) {
+        *v = ((pos.x - track.left()) / track.width()).clamp(0.0, 1.0);
+    }
+    let p = ui.painter();
+    p.rect_filled(track, CornerRadius::same(2), theme::TRACK);
+    let x = track.left() + *v * track.width();
+    p.rect_filled(Rect::from_min_max(track.min, pos2(x, track.bottom())), CornerRadius::same(2), theme::alpha(theme::SPIDER, 0.8));
+    p.circle_filled(pos2(x, track.center().y), if resp.hovered() || resp.dragged() { 4.5 } else { 3.5 }, theme::SPIDER);
+    resp.on_hover_text(format!("Opacity of the spiders' orbs, boxes and lines: {:.0}% (double-click: 100%)", *v * 100.0));
 }
 
 fn frozen_card(ui: &mut egui::Ui, acc: &impl ParamAccess, gui: &mut Gui, rect: Rect, top: f32, split: f32, bottom: f32) {
@@ -385,7 +413,9 @@ mod tests {
     fn every_param_is_on_exactly_one_card() {
         let cards: Vec<_> = [&FEEDBACK, &TIME_BLUR, &FREEZE, &OUTPUT].into_iter().chain(UNIT_CARDS.iter()).collect();
         for s in SPECS.iter() {
-            let n = cards.iter().filter(|c| c.params.contains(&s.p)).count();
+            // the spiders' settings live in their modals; the key is shared by both
+            let spiders = crate::ui::spider::SPIDERS.iter().filter(|sp| sp.params.contains(&s.p)).count() + crate::ui::spider::KEY_PARAMS.contains(&s.p) as usize;
+            let n = cards.iter().filter(|c| c.params.contains(&s.p)).count() + spiders;
             assert_eq!(n, 1, "{:?}", s.p);
         }
     }
@@ -402,7 +432,8 @@ mod tests {
                 assert!(width <= crate::EDITOR_SIZE.0 as f32, "post row {width}");
                 let row1: f32 = [&FEEDBACK, &TIME_BLUR, &FREEZE, &OUTPUT].iter().map(|c| super::chain::card_width(ui, c)).sum();
                 // with Loop FX on, the loop zone gets what is left: room for at least one 2-knob card
-                let spare = crate::EDITOR_SIZE.0 as f32 - 36.0 - row1 - 6.0 * 16.0 - 26.0;
+                // (row 1 also holds the spider's container and its arrow)
+                let spare = crate::EDITOR_SIZE.0 as f32 - 36.0 - row1 - super::chain::spider_width() - 7.0 * 16.0 - 26.0;
                 assert!(spare >= super::chain::card_width(ui, &UNIT_CARDS[1]), "loop zone {spare}");
             });
         });

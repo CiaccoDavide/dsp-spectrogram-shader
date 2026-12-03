@@ -27,6 +27,8 @@ pub struct DemoScript {
     pub mute_first: bool,
     /// Hold the image-effect rack's "+" menu open.
     pub add_menu: bool,
+    /// Hold a spider's settings modal open (0 = granular, 1 = freeze).
+    pub spider_modal: Option<usize>,
     /// A module showcase (`spectromorph::showcase`) to play instead of a preset.
     pub showcase: Option<String>,
     /// Crop the screenshot to the card with this title.

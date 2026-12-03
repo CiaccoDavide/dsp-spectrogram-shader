@@ -2,7 +2,7 @@
 
 //! The real-time path (process_block, and reset at an already-allocated size) must never allocate.
 use assert_no_alloc::{assert_no_alloc, AllocDisabler};
-use spectral_core::{BlendMode, ChainOrder, SpectralProcessor, Uniforms, FFT_SIZES};
+use spectral_core::{BlendMode, ChainOrder, SpectralProcessor, SpiderBlend, SpiderParams, Uniforms, FFT_SIZES};
 
 #[global_allocator]
 static A: AllocDisabler = AllocDisabler;
@@ -31,6 +31,40 @@ fn process_and_reset_do_not_allocate() {
         dither: 0.7,
         scan: 0.6,
         scan_rate: 1.0,
+        spider: SpiderParams {
+            on: true,
+            level: 1.0,
+            rate: 8.0,
+            roam: 1.0,
+            feedback: 0.9,
+            blend: SpiderBlend::Add,
+            arms: (8.0, 8.0),
+            width_ms: (500.0, 500.0),
+            height_st: (24.0, 24.0),
+            repeats: (8.0, 8.0),
+            dist_ms: (20.0, 2000.0),
+            offset_st: (-24.0, 24.0),
+            blur_time: 1.0,
+            blur_freq: 1.0,
+            tune: 1.0,
+            snap: true,
+            ..SpiderParams::default()
+        },
+        freezer: SpiderParams {
+            on: true,
+            level: 1.0,
+            rate: 8.0,
+            roam: 1.0,
+            blend: SpiderBlend::Add,
+            arms: (8.0, 8.0),
+            width_ms: (500.0, 500.0),
+            height_st: (24.0, 24.0),
+            decay: 30.0,
+            blur_freq: 1.0,
+            tune: 1.0,
+            ..SpiderParams::default()
+        },
+        scale: spectral_core::scale::Key { root: 9, scale: 10 },
         ..Uniforms::default()
     };
     for &n in &FFT_SIZES {
@@ -60,6 +94,17 @@ fn process_and_reset_do_not_allocate() {
             }
             p.set_delay_now(150);
             p.process_block(&mut buf, &u, &mut |_, _| {});
+            // the spider off and on again, and every blend
+            p.process_block(&mut buf, &Uniforms { spider: SpiderParams { on: false, ..u.spider }, ..u }, &mut |_, _| {});
+            for blend in [SpiderBlend::Replace, SpiderBlend::Max, SpiderBlend::Add] {
+                p.process_block(&mut buf, &Uniforms { spider: SpiderParams { blend, ..u.spider }, ..u }, &mut |_, _| {});
+            }
+            let _ = p.spider_trace();
+            let _ = p.freezer_trace();
+            p.process_block(&mut buf, &Uniforms { freezer: SpiderParams { on: false, ..u.freezer }, ..u }, &mut |_, _| {});
+            for blend in [SpiderBlend::Replace, SpiderBlend::Max] {
+                p.process_block(&mut buf, &Uniforms { freezer: SpiderParams { blend, ..u.freezer }, ..u }, &mut |_, _| {});
+            }
             // reorder, switch off, and move units into and out of the loop
             for step in 0..6u8 {
                 let mut c = ChainOrder::default();

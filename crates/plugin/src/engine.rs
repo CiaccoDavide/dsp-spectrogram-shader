@@ -2,7 +2,8 @@
 //! one spectral processor per channel and FFT size, and the spectrogram tap for the UI.
 
 use spectral_core::snapshot::MAX_SNAPSHOTS;
-use spectral_core::{default_kernels_seeded, default_post, SpectralFrame, SpectralProcessor, Uniforms, FFT_SIZES};
+use spectral_core::spider::TRACE_PLACED;
+use spectral_core::{default_kernels_seeded, default_post, SpectralFrame, SpectralProcessor, SpiderTrace, Uniforms, FFT_SIZES};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::Arc;
 
@@ -204,6 +205,37 @@ pub const COLUMN_SECONDS: f32 = 0.01;
 pub struct Column {
     pub input: [f32; ROWS],
     pub output: [f32; ROWS],
+    /// The granular spider at this column, with every placement that started in it.
+    pub spider: SpiderTrace,
+    /// Auto Freeze, likewise.
+    pub freezer: SpiderTrace,
+}
+
+impl Column {
+    /// A silent column.
+    pub fn silent(db: f32) -> Self {
+        Self { input: [db; ROWS], output: [db; ROWS], spider: SpiderTrace::default(), freezer: SpiderTrace::default() }
+    }
+
+    /// Take the spiders' latest state, and add this frame's placements to the column's.
+    fn merge_spiders(&mut self, t: &[SpiderTrace; 2]) {
+        merge(&mut self.spider, &t[0]);
+        merge(&mut self.freezer, &t[1]);
+    }
+}
+
+fn merge(dst: &mut SpiderTrace, t: &SpiderTrace) {
+    let placed = *dst;
+    *dst = *t;
+    dst.placed = placed.placed;
+    dst.placed_count = placed.placed_count;
+    for p in &t.placed[..t.placed_count as usize] {
+        let n = dst.placed_count as usize;
+        if n < TRACE_PLACED {
+            dst.placed[n] = *p;
+            dst.placed_count += 1;
+        }
+    }
 }
 
 /// Everything the engine needs for one block.
@@ -301,7 +333,7 @@ impl Engine {
             mix: f32::NAN,
             gain: f32::NAN,
             columns,
-            column_acc: Column { input: [f32::NEG_INFINITY; ROWS], output: [f32::NEG_INFINITY; ROWS] },
+            column_acc: Column::silent(f32::NEG_INFINITY),
             column_time: 0.0,
             reader: TriggerReader { snapshot: triggers.snapshot.load(Relaxed), clear: triggers.clear.load(Relaxed) },
             triggers,
@@ -460,7 +492,7 @@ impl Engine {
             let acc = &mut self.column_acc;
             let acc_time = &mut self.column_time;
             let frame_seconds = self.procs[ch][self.active].hop() as f32 / sr;
-            self.procs[ch][self.active].process_block(samples, &s.uniforms, &mut |inp, out| {
+            self.procs[ch][self.active].process_block_traced(samples, &s.uniforms, &mut |inp, out, spider| {
                 if ch != 0 || !send {
                     return;
                 }
@@ -470,6 +502,7 @@ impl Engine {
                 acc.input.iter_mut().zip(&rows).for_each(|(a, &r)| *a = a.max(r));
                 frame_to_rows(out, fft_size, sr, gain, &mut rows);
                 acc.output.iter_mut().zip(&rows).for_each(|(a, &r)| *a = a.max(r));
+                acc.merge_spiders(spider);
                 *acc_time += frame_seconds;
                 if *acc_time < COLUMN_SECONDS {
                     return;
@@ -480,6 +513,9 @@ impl Engine {
                     if tx.slots() > 0 {
                         let _ = tx.push(*acc);
                     }
+                    // a placement flashes once, in the first column it lands in
+                    acc.spider.placed_count = 0;
+                    acc.freezer.placed_count = 0;
                 }
                 acc.input.fill(f32::NEG_INFINITY);
                 acc.output.fill(f32::NEG_INFINITY);
@@ -513,16 +549,31 @@ pub fn frame_to_rows(frame: &SpectralFrame, fft_size: usize, sample_rate: f32, w
 /// Same as [`frame_to_rows`], for a bare magnitude slice.
 pub fn mag_to_rows(mag: &[f32], fft_size: usize, sample_rate: f32, window_gain: f32, out: &mut [f32; ROWS]) {
     let bins = mag.len();
+    if bins == 0 {
+        out.fill(-180.0);
+        return;
+    }
     let hz_to_bin = fft_size as f32 / sample_rate;
     let norm = 1.0 / window_gain.max(1e-9);
     let ratio = VIEW_MAX_HZ / VIEW_MIN_HZ;
-    let mut lo = (VIEW_MIN_HZ * hz_to_bin) as usize;
+    let top = (bins - 1) as f32;
+    let edge = |r: usize| VIEW_MIN_HZ * ratio.powf(r as f32 / ROWS as f32) * hz_to_bin;
     for (r, o) in out.iter_mut().enumerate() {
-        let f_hi = VIEW_MIN_HZ * ratio.powf((r + 1) as f32 / ROWS as f32);
-        let hi = ((f_hi * hz_to_bin) as usize).clamp(lo + 1, bins);
-        let m = mag[lo.min(bins - 1)..hi].iter().cloned().fold(0.0f32, f32::max);
+        // the row's frequency span, in bins
+        let (a, b) = (edge(r).min(top), edge(r + 1).min(top));
+        let (k0, k1) = (a.ceil() as usize, b.floor() as usize);
+        let m = if k0 <= k1 {
+            // the loudest bin inside the row
+            mag[k0..=k1].iter().cloned().fold(0.0f32, f32::max)
+        } else {
+            // narrower than a bin: interpolate at the row's centre, so the image keeps its frequency scale
+            let c = 0.5 * (a + b);
+            let i = c.floor() as usize;
+            let j = (i + 1).min(bins - 1);
+            let t = c - i as f32;
+            mag[i] + (mag[j] - mag[i]) * t
+        };
         *o = 20.0 * (m * norm).max(1e-9).log10();
-        lo = hi.min(bins - 1);
     }
 }
 

@@ -1,6 +1,6 @@
 [
   {"name": "feedback", "card": "Feedback", "after": "Smear 40%, Glide +12 st/s, Shimmer 40%, Decay 1.5 s", "dry_before": false},
-  {"name": "time-blur", "card": "Time blur", "after": "Decay 2.5 s, Damping 60%, Diffusion 100%", "dry_before": true},
+  {"name": "time-blur", "card": "Time blur", "after": "Decay 3 s, Damping 60%, Diffusion 35%", "dry_before": true},
   {"name": "freeze", "card": "Freeze", "after": "One snapshot just after the first click, Level 0 dB", "dry_before": false},
   {"name": "edges", "card": "Edges", "after": "Edges 100%, Decay 1 s", "dry_before": false},
   {"name": "shape", "card": "Shape", "after": "Sharpen 70%, Contrast +0.6, Decay 1 s", "dry_before": false},
@@ -12,5 +12,7 @@
   {"name": "fold", "card": "Fold", "after": "Fold 3×, Shape 100% (saw), Floor −60 dB, Decay 1 s", "dry_before": false},
   {"name": "dither", "card": "Dither", "after": "Dither 100%, 2 levels, Decay 1 s", "dry_before": false},
   {"name": "scanlines", "card": "Scanlines", "after": "Depth 100%, 1.5 lines/oct, Width 30%, Scroll +0.5 Hz, Decay 2 s", "dry_before": false},
+  {"name": "granular", "card": "Granular", "after": "On, Rate 2 Hz, 1 arm of 300 ms × 12 st, ×3 every 100 ms, +5 st per repeat, Roam 0, Decay 0.4 s", "dry_before": false},
+  {"name": "auto-freeze", "card": "Auto Freeze", "after": "On, Rate 2 Hz, 1 arm of 120 ms × 6 st, Decay 1.5 s, Roam 0, Diffusion 0, Decay 0.4 s", "dry_before": false},
   {"name": "output", "card": "Output", "after": "Mix 50%, Pre-delay 150 ms", "dry_before": false}
 ]

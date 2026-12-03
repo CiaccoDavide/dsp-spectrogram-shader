@@ -85,11 +85,13 @@ fn restore(gui: &mut Gui, ui: &UiPersist) {
     }
     gui.presets.current = ui.preset.as_deref().and_then(|n| gui.presets.find_by_name(n));
     gui.loop_fx = ui.loop_fx;
+    gui.view.overlay = ui.overlay.clamp(0.0, 1.0);
+    gui.view.tags = ui.tags;
 }
 
 /// What the UI wants saved with the project.
 fn persisted(gui: &Gui) -> UiPersist {
-    UiPersist { preset: gui.presets.selected().map(|p| p.name.clone()), palette: gui.view.palette().name().to_string(), loop_fx: gui.loop_fx }
+    UiPersist { preset: gui.presets.selected().map(|p| p.name.clone()), palette: gui.view.palette().name().to_string(), loop_fx: gui.loop_fx, overlay: gui.view.overlay, tags: gui.view.tags }
 }
 
 pub fn create(
