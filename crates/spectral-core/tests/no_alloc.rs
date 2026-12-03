@@ -25,6 +25,12 @@ fn process_and_reset_do_not_allocate() {
         mirror: 0.5,
         warp: 0.3,
         wobble: 0.5,
+        disp_time: 300.0,
+        disp_rate: 3.0,
+        fold: 3.0,
+        dither: 0.7,
+        scan: 0.6,
+        scan_rate: 1.0,
         ..Uniforms::default()
     };
     for &n in &FFT_SIZES {
@@ -61,6 +67,16 @@ fn process_and_reset_do_not_allocate() {
                 c.set_off((step + 1) % 6, true);
                 c.set_in_loop(step, step % 2 == 0);
                 c.set_in_loop((step + 3) % 6, true);
+                p.process_block(&mut buf, &Uniforms { chain: c, ..u }, &mut |_, _| {});
+            }
+            // add and remove rack units, the new ones in and out of the loop
+            for step in 0..10u8 {
+                let mut c = ChainOrder::with_rack(&[9, 8, 7, 6, 5, 4, 3, 2, 1, 0]);
+                c.remove(step);
+                c.set_in_loop(6 + step % 4, true);
+                c.set_in_loop(step / 2, step % 3 == 0);
+                p.process_block(&mut buf, &Uniforms { chain: c, ..u }, &mut |_, _| {});
+                c.add(step);
                 p.process_block(&mut buf, &Uniforms { chain: c, ..u }, &mut |_, _| {});
             }
         });

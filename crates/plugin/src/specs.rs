@@ -32,9 +32,22 @@ pub enum P {
     Mix,
     Gain,
     PreDelay,
+    DispTime,
+    DispBands,
+    DispShape,
+    DispRate,
+    Fold,
+    FoldShape,
+    FoldFloor,
+    Dither,
+    DitherLevels,
+    Scan,
+    ScanLines,
+    ScanWidth,
+    ScanRate,
 }
 
-pub const COUNT: usize = 26;
+pub const COUNT: usize = 39;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Group {
@@ -47,10 +60,14 @@ pub enum Group {
     Geometry,
     Freeze,
     Output,
+    Displace,
+    Fold,
+    Dither,
+    Scanlines,
 }
 
 impl Group {
-    pub const ALL: [Group; 9] = [
+    pub const ALL: [Group; 13] = [
         Group::Blur,
         Group::Phase,
         Group::Image,
@@ -60,6 +77,10 @@ impl Group {
         Group::Geometry,
         Group::Freeze,
         Group::Output,
+        Group::Displace,
+        Group::Fold,
+        Group::Dither,
+        Group::Scanlines,
     ];
 
     pub fn title(self) -> &'static str {
@@ -73,6 +94,10 @@ impl Group {
             Group::Geometry => "Post: mirror / warp",
             Group::Freeze => "Freeze snapshots",
             Group::Output => "Output",
+            Group::Displace => "Post: band displace",
+            Group::Fold => "Post: gradient fold",
+            Group::Dither => "Post: dither",
+            Group::Scanlines => "Post: scanlines",
         }
     }
 }
@@ -145,6 +170,19 @@ pub const SPECS: [Spec; COUNT] = [
     s(P::Mix, "mix", "Mix", G::Output, (0.0, 1.0, 0.5), "", Linear, true),
     s(P::Gain, "gain", "Output", G::Output, (-30.0, 12.0, 0.0), " dB", Linear, false),
     s(P::PreDelay, "predelay", "Pre-delay", G::Output, (1.0, 500.0, 3.0), " ms", Log, false),
+    s(P::DispTime, "disp_time", "Time", G::Displace, (0.0, 1000.0, 0.0), " ms", Linear, false),
+    s(P::DispBands, "disp_bands", "Bands", G::Displace, (2.0, 32.0, 8.0), "", Int, false),
+    s(P::DispShape, "disp_shape", "Shape", G::Displace, (-1.0, 1.0, 0.0), "", Linear, false),
+    s(P::DispRate, "disp_rate", "Rate", G::Displace, (0.0, 4.0, 0.0), " Hz", Linear, false),
+    s(P::Fold, "fold", "Fold", G::Fold, (1.0, 8.0, 1.0), "x", Linear, false),
+    s(P::FoldShape, "fold_shape", "Shape", G::Fold, (0.0, 1.0, 0.0), "", Linear, true),
+    s(P::FoldFloor, "fold_floor", "Floor", G::Fold, (-96.0, -24.0, -72.0), " dB", Linear, false),
+    s(P::Dither, "dither", "Dither", G::Dither, (0.0, 1.0, 0.0), "", Linear, true),
+    s(P::DitherLevels, "dither_levels", "Levels", G::Dither, (2.0, 16.0, 2.0), "", Int, false),
+    s(P::Scan, "scan", "Depth", G::Scanlines, (0.0, 1.0, 0.0), "", Linear, true),
+    s(P::ScanLines, "scan_lines", "Lines", G::Scanlines, (1.0, 24.0, 6.0), "/oct", Linear, false),
+    s(P::ScanWidth, "scan_width", "Width", G::Scanlines, (0.0, 1.0, 0.5), "", Linear, true),
+    s(P::ScanRate, "scan_rate", "Scroll", G::Scanlines, (-4.0, 4.0, 0.0), " Hz", Linear, false),
 ];
 
 // the table order doesn't have to match the enum order, so look specs up through this
@@ -217,6 +255,19 @@ pub fn uniforms(v: impl Fn(P) -> f32, blend: BlendMode) -> Uniforms {
         warp: v(P::Warp),
         wobble: v(P::Wobble),
         wobble_hz: v(P::WobbleHz),
+        disp_time: v(P::DispTime),
+        disp_bands: v(P::DispBands),
+        disp_shape: v(P::DispShape),
+        disp_rate: v(P::DispRate),
+        fold: v(P::Fold),
+        fold_shape: v(P::FoldShape),
+        fold_floor_db: v(P::FoldFloor),
+        dither: v(P::Dither),
+        dither_levels: v(P::DitherLevels),
+        scan: v(P::Scan),
+        scan_lines: v(P::ScanLines),
+        scan_width: v(P::ScanWidth),
+        scan_rate: v(P::ScanRate),
         chain: Default::default(),
     }
 }
@@ -231,7 +282,9 @@ mod tests {
             P::Decay, P::Damping, P::Diffusion, P::Smear, P::Glide, P::Shimmer, P::Glow,
             P::GlowThreshold, P::GlowSize, P::Sharpen, P::Contrast, P::PixelFreq, P::PixelTime,
             P::Posterize, P::Edges, P::Mirror, P::MirrorHz, P::Warp, P::Wobble, P::WobbleHz,
-            P::SnapMax, P::SnapLevel, P::SnapRelease, P::Mix, P::Gain, P::PreDelay,
+            P::SnapMax, P::SnapLevel, P::SnapRelease, P::Mix, P::Gain, P::PreDelay, P::DispTime,
+            P::DispBands, P::DispShape, P::DispRate, P::Fold, P::FoldShape, P::FoldFloor, P::Dither,
+            P::DitherLevels, P::Scan, P::ScanLines, P::ScanWidth, P::ScanRate,
         ];
         assert_eq!(all.len(), COUNT);
         for p in all {
@@ -274,5 +327,9 @@ mod tests {
         assert_eq!(u.snapshot_max, d.snapshot_max);
         assert_eq!(u.snapshot_level_db, d.snapshot_level_db);
         assert_eq!(u.snapshot_release, d.snapshot_release);
+        assert_eq!((u.disp_time, u.disp_bands, u.disp_shape, u.disp_rate), (d.disp_time, d.disp_bands, d.disp_shape, d.disp_rate));
+        assert_eq!((u.fold, u.fold_shape, u.fold_floor_db), (d.fold, d.fold_shape, d.fold_floor_db));
+        assert_eq!((u.dither, u.dither_levels), (d.dither, d.dither_levels));
+        assert_eq!((u.scan, u.scan_lines, u.scan_width, u.scan_rate), (d.scan, d.scan_lines, d.scan_width, d.scan_rate));
     }
 }

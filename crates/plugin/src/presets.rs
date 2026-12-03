@@ -52,19 +52,24 @@ pub struct ChainJson {
 
 impl ChainJson {
     pub fn from_order(c: &ChainOrder) -> Self {
-        let names = |mask: u8| c.iter().filter(|id| mask & (1 << id) != 0).map(|id| ChainOrder::name(id).to_string()).collect();
+        let names = |mask: u16| c.iter().filter(|id| mask & (1 << id) != 0).map(|id| ChainOrder::name(id).to_string()).collect();
         Self { order: c.iter().map(|id| ChainOrder::name(id).to_string()).collect(), off: names(c.off), in_loop: names(c.in_loop) }
     }
 
+    /// `order` lists the rack, in order; units not listed are not in the rack.
     pub fn to_order(&self) -> ChainOrder {
         let ids = |v: &[String]| v.iter().filter_map(|n| ChainOrder::from_name(n.trim())).collect::<Vec<u8>>();
-        let mut order = [u8::MAX; 6];
-        for (o, id) in order.iter_mut().zip(ids(&self.order)) {
-            *o = id;
+        let mut c = ChainOrder::with_rack(&ids(&self.order));
+        for id in ids(&self.off) {
+            if c.in_rack(id) {
+                c.set_off(id, true);
+            }
         }
-        let mut c = ChainOrder { order, off: 0, in_loop: 0 }.sanitized();
-        ids(&self.off).into_iter().for_each(|id| c.set_off(id, true));
-        ids(&self.in_loop).into_iter().for_each(|id| c.set_in_loop(id, true));
+        for id in ids(&self.in_loop) {
+            if c.in_rack(id) {
+                c.set_in_loop(id, true);
+            }
+        }
         c
     }
 }
@@ -97,10 +102,21 @@ impl Preset {
         self
     }
 
-    /// Place these units inside the feedback loop (experimental).
+    /// Add these units to the end of the rack.
+    fn add(mut self, names: &[&str]) -> Self {
+        for n in names {
+            if let Some(id) = ChainOrder::from_name(n) {
+                self.chain.add(id);
+            }
+        }
+        self
+    }
+
+    /// Place these units inside the feedback loop (experimental), adding them to the rack if needed.
     fn in_loop(mut self, names: &[&str]) -> Self {
         for n in names {
             if let Some(id) = ChainOrder::from_name(n) {
+                self.chain.add(id);
                 self.chain.set_in_loop(id, true);
             }
         }
@@ -320,6 +336,70 @@ pub fn factory() -> Vec<Preset> {
             .with(Mix, 0.55)
             .fft(2048)
             .in_loop(&["geometry"]),
+        // ---- image effects II ----
+        // each band of the tail arrives at its own random time, re-rolled twice a second
+        Preset::init("Scattered Echoes")
+            .with(Decay, 1.2)
+            .with(Damping, 0.3)
+            .with(DispTime, 350.0)
+            .with(DispBands, 12.0)
+            .with(DispRate, 0.5)
+            .with(Mix, 0.5)
+            .add(&["displace"]),
+        // the highs arrive later than the lows: every hit becomes a rising sweep
+        Preset::init("Spectral Chirp")
+            .with(Decay, 0.8)
+            .with(DispTime, 400.0)
+            .with(DispBands, 16.0)
+            .with(DispShape, 1.0)
+            .with(Mix, 0.55)
+            .add(&["displace"]),
+        // the loudest partials fold back down, the middle levels light up: a hollow, inside-out tail
+        Preset::init("Wavefolder")
+            .with(Decay, 3.0)
+            .with(Damping, 0.3)
+            .with(Fold, 2.0)
+            .with(FoldFloor, -48.0)
+            .with(Mix, 0.5)
+            .add(&["fold"]),
+        // hard saw wraps, then glow: the levels loop into bright contour rings
+        Preset::init("Neon Rings")
+            .with(Decay, 3.5)
+            .with(Fold, 3.0)
+            .with(FoldShape, 1.0)
+            .with(FoldFloor, -48.0)
+            .with(Glow, 0.5)
+            .with(GlowThreshold, -45.0)
+            .with(Mix, 0.5)
+            .order(&["edges", "shape", "pixelate", "posterize", "geometry", "fold", "glow"]),
+        // 1-bit error diffusion: the tail breaks into sparkling points
+        Preset::init("Glitter")
+            .with(Decay, 1.0)
+            .with(Damping, 0.2)
+            .with(Dither, 1.0)
+            .with(DitherLevels, 2.0)
+            .with(Mix, 0.5)
+            .add(&["dither"]),
+        // stripes that scroll up the spectrum forever over a long tail
+        Preset::init("Barber Pole")
+            .with(Decay, 10.0)
+            .with(Damping, 0.25)
+            .with(Scan, 1.0)
+            .with(ScanLines, 2.0)
+            .with(ScanWidth, 0.35)
+            .with(ScanRate, 0.4)
+            .with(Mix, 0.6)
+            .fft(2048)
+            .add(&["scanlines"]),
+        // experimental: dither on every repeat, so the tail dissolves into sparks as it fades
+        Preset::init("Dissolve")
+            .with(Decay, 6.0)
+            .with(Damping, 0.25)
+            .with(Dither, 0.35)
+            .with(DitherLevels, 4.0)
+            .with(Mix, 0.55)
+            .fft(2048)
+            .in_loop(&["dither"]),
         Preset::init("Frozen Drone")
             .with(Decay, 5.0)
             .with(Diffusion, 0.3)
@@ -607,11 +687,21 @@ mod tests {
         assert_eq!(back.chain, p.chain);
         let ghost = factory().into_iter().find(|p| p.name == "8-bit Ghost").unwrap();
         assert_eq!(Preset::from_json(&ghost.to_json()).unwrap().chain.order[0], spectral_core::order::GLOW);
-        // partial and unknown names: listed ones lead, the rest keep their default order
-        let q = Preset::from_json(r#"{"name":"X","chain":{"order":["glow","kazoo","glow"],"off":["edges"],"loop":["nope"]}}"#).unwrap();
-        assert_eq!(q.chain.order, [5, 0, 1, 2, 3, 4]);
+        // the listed names are the rack; unknown and repeated names are skipped
+        let q = Preset::from_json(r#"{"name":"X","chain":{"order":["glow","kazoo","glow","edges"],"off":["edges","dither"],"loop":["nope"]}}"#).unwrap();
+        assert_eq!(q.chain.iter().collect::<Vec<_>>(), [5, 0]);
         assert!(q.chain.is_off(spectral_core::order::EDGES));
+        assert!(!q.chain.is_off(spectral_core::order::DITHER), "switches of units outside the rack are dropped");
         assert!(!q.chain.uses_loop());
+        // a file from before the rack lists the six original units: exactly the default
+        let old = r#"{"name":"Old","chain":{"order":["edges","shape","pixelate","posterize","geometry","glow"]}}"#;
+        assert_eq!(Preset::from_json(old).unwrap().chain, ChainOrder::default());
+        // the new units round-trip
+        let mut c = ChainOrder::default();
+        c.add(spectral_core::order::SCANLINES);
+        c.set_in_loop(spectral_core::order::SCANLINES, true);
+        let r = Preset { chain: c, ..Preset::init("R") };
+        assert_eq!(Preset::from_json(&r.to_json()).unwrap().chain, c);
         // a different order is a different sound
         assert!(!ghost.same_sound(&Preset { chain: ChainOrder::default(), ..ghost.clone() }));
     }

@@ -25,6 +25,8 @@ pub struct DemoScript {
     pub snapshots: Vec<f32>,
     /// Mute the first snapshot once the last one is taken.
     pub mute_first: bool,
+    /// Hold the image-effect rack's "+" menu open.
+    pub add_menu: bool,
     pub screenshot: Option<PathBuf>,
     /// Seconds before the screenshot.
     pub after: f32,

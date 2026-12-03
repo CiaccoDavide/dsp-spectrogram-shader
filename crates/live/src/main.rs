@@ -27,7 +27,7 @@ fn usage() -> ! {
         "usage: spectromorph_live [--list] [--input NAME] [--output NAME] [--sample-rate HZ] \
          [--period FRAMES] [--latency-ms MS]\n\
          \x20      spectromorph_live --demo guitar|synth|drums [--preset NAME] [--palette NAME] [--snap S,S..] \
-         [--mute-first] [--screenshot PNG] [--after SECONDS]\n\
+         [--mute-first] [--add-menu] [--screenshot PNG] [--after SECONDS]\n\
          Device names can be partial (case-insensitive). Without them, the system defaults are used."
     );
     std::process::exit(2)
@@ -59,6 +59,7 @@ fn parse_args() -> (audio::Options, f32, Option<demo_mode::DemoScript>) {
                     val().split(',').map(|t| t.trim().parse().unwrap_or_else(|_| usage())).collect()
             }
             "--mute-first" => demo.get_or_insert_with(Default::default).mute_first = true,
+            "--add-menu" => demo.get_or_insert_with(Default::default).add_menu = true,
             "--screenshot" => demo.get_or_insert_with(Default::default).screenshot = Some(val().into()),
             "--after" => demo.get_or_insert_with(Default::default).after = val().parse().unwrap_or_else(|_| usage()),
             _ => usage(),
@@ -318,6 +319,9 @@ impl eframe::App for App {
         };
         // a demo looks like the plugin: no device footer
         let footer: Option<&mut dyn FnMut(&mut egui::Ui)> = if self.demo.is_some() { None } else { Some(&mut footer) };
+        if self.demo.as_ref().is_some_and(|d| d.add_menu) {
+            ctx.memory_mut(|m| m.open_popup(ui::add_effect_menu()));
+        }
         ui::draw(ctx, &LiveAccess(&self.shared), &mut self.gui, footer);
         if let Some(script) = &self.demo {
             demo_mode::screenshot_step(ctx, script, self.started, &mut self.screenshot_requested);
@@ -369,7 +373,7 @@ fn icon() -> egui::IconData {
     let mut reader = decoder.read_info().expect("embedded icon is a valid PNG");
     let mut rgba = vec![0; reader.output_buffer_size()];
     let info = reader.next_frame(&mut rgba).expect("embedded icon decodes");
-    assert_eq!(info.color_type, png::ColorType::Rgba, "icon must be RGBA");
+    assert_eq!(info.color_type, png::ColorType::Rgba, "the icon must be RGBA");
     rgba.truncate(info.buffer_size());
     egui::IconData { rgba, width: info.width, height: info.height }
 }

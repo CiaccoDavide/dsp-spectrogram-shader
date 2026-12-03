@@ -4,14 +4,15 @@
 //!  ┌ feedback loop ──────────────────────────────┐
 //!  │ Feedback ▸ Time blur ▸ [loop FX, optional] ↺ │ ▸ Freeze ⤵          Output
 //!  └──────────────────────────────────────────────┘
-//!  ┌ image fx · drag to reorder ───────────────────────────────────┐
-//!  │ ⤷ Edges ▸ Shape ▸ Pixelate ▸ Posterize ▸ Geometry ▸ Glow ▸ out │
-//!  └────────────────────────────────────────────────────────────────┘
+//!  ┌ image fx · drag to reorder ────────────────────────────────────────┐
+//!  │ ⤷ Edges ▸ Shape ▸ Pixelate ▸ Posterize ▸ Geometry ▸ Glow ▸ [ + ]  │
+//!  └─────────────────────────────────────────────────────────────────────┘
 //! ```
 //!
-//! The image-effect cards are drawn in [`ChainOrder`] order. Drag one by its
-//! title to move it, click its power icon to bypass it, or right-click the title
-//! for a menu. With "Loop FX" on (experimental), cards can be dropped inside the
+//! The image-effect cards are the rack, drawn in [`ChainOrder`] order. The **+**
+//! slot adds an effect that isn't in the rack. Drag a card by its title to move
+//! it, click its power icon to bypass it, or right-click the title for a menu
+//! (which can also remove it from the rack). With "Loop FX" on (experimental), cards can be dropped inside the
 //! feedback loop, where they act on every repeat of the tail.
 
 use super::layout::{knob, small_chip_tip, title_row, ParamAccess, CARD_RADIUS};
@@ -41,9 +42,31 @@ pub(super) const UNIT_CARDS: [Card; UNITS] = [
     Card { title: "Posterize", accent: Group::Pixel, params: &[P::Posterize] },
     Card { title: "Geometry", accent: Group::Geometry, params: &[P::Mirror, P::MirrorHz, P::Warp, P::Wobble, P::WobbleHz] },
     Card { title: "Glow", accent: Group::Glow, params: &[P::Glow, P::GlowThreshold, P::GlowSize] },
+    Card { title: "Displace", accent: Group::Displace, params: &[P::DispTime, P::DispBands, P::DispShape, P::DispRate] },
+    Card { title: "Fold", accent: Group::Fold, params: &[P::Fold, P::FoldShape, P::FoldFloor] },
+    Card { title: "Dither", accent: Group::Dither, params: &[P::Dither, P::DitherLevels] },
+    Card { title: "Scanlines", accent: Group::Scanlines, params: &[P::Scan, P::ScanLines, P::ScanWidth, P::ScanRate] },
+];
+
+/// One line per unit for the add menu, indexed by unit id.
+pub(super) const UNIT_BLURBS: [&str; UNITS] = [
+    "Keep only the attacks",
+    "Sharpen and contrast",
+    "Blocks in frequency and time",
+    "Fewer levels: a spectral bitcrusher",
+    "Mirror, warp and wobble the frequency axis",
+    "Bloom around loud partials",
+    "Delay each band by its own time",
+    "Levels loop N times: a spectral wavefolder",
+    "Sparse, sparkling partials",
+    "Moving stripes: a sweeping comb",
 ];
 
 pub(super) const CELL: f32 = 54.0;
+/// Popup id of the rack's "+" menu (the live app's demo mode can hold it open).
+pub fn add_effect_menu() -> Id {
+    Id::new("add-effect-menu")
+}
 const ARROW_W: f32 = 16.0;
 /// Space above each row for its legend.
 const LEGEND_H: f32 = 18.0;
@@ -59,6 +82,8 @@ pub struct ChainUi {
     units: Vec<(u8, Rect, bool)>,
     loop_zone: Option<Rect>,
     post_zone: Option<Rect>,
+    /// The "+" slot, when shown.
+    add_slot: Option<Rect>,
 }
 
 /// Put `id` at index `k` among the units on the same side (loop or post), not counting itself.
@@ -205,6 +230,11 @@ fn unit_menu(ui: &mut egui::Ui, acc: &impl ParamAccess, loop_fx: bool, id: u8, i
         c.set_off(id, !off);
         pick = Some(c);
     }
+    if ui.button("Remove from rack").on_hover_text("The knobs keep their values: add it back with +").clicked() {
+        let mut c = c;
+        c.remove(id);
+        pick = Some(c);
+    }
     ui.separator();
     if ui.button("Reset effect order").clicked() {
         pick = Some(ChainOrder::default());
@@ -224,6 +254,7 @@ pub fn modules(ui: &mut egui::Ui, acc: &impl ParamAccess, gui: &mut Gui) {
     gui.chain_ui.units.clear();
     gui.chain_ui.loop_zone = None;
     gui.chain_ui.post_zone = None;
+    gui.chain_ui.add_slot = None;
     let bracket_loop = ui.painter().add(Shape::Noop);
     let bracket_post = ui.painter().add(Shape::Noop);
 
@@ -279,7 +310,7 @@ pub fn modules(ui: &mut egui::Ui, acc: &impl ParamAccess, gui: &mut Gui) {
                 acc.set_chain(chain);
             }
         }
-        if chain != ChainOrder::default() && small_chip_tip(ui, "Reset order", false, theme::VIOLET, "Default order, everything on, nothing in the loop") {
+        if chain != ChainOrder::default() && small_chip_tip(ui, "Reset order", false, theme::VIOLET, "The default rack and order, everything on, nothing in the loop") {
             acc.set_chain(ChainOrder::default());
         }
     }
@@ -302,6 +333,10 @@ pub fn modules(ui: &mut egui::Ui, acc: &impl ParamAccess, gui: &mut Gui) {
                 for &id in &units {
                     let r = unit_card(ui, acc, gui, id, false);
                     end = arrow(ui, r.height());
+                }
+                if chain.absent().next().is_some() {
+                    end = add_slot(ui, acc, h);
+                    gui.chain_ui.add_slot = Some(end);
                 }
                 Rect::from_min_max(pos2(start.left(), start.top()), pos2(end.right(), start.bottom()))
             })
@@ -432,6 +467,54 @@ fn hook_arrow(ui: &mut egui::Ui, h: f32) -> Rect {
     r
 }
 
+/// The "+" slot at the end of the rack: a menu of the effects not in it.
+fn add_slot(ui: &mut egui::Ui, acc: &impl ParamAccess, h: f32) -> Rect {
+    let (r, resp) = ui.allocate_exact_size(vec2(44.0, h), Sense::click());
+    let box_r = r.shrink2(vec2(4.0, 10.0));
+    let hovered = resp.hovered();
+    let p = ui.painter();
+    let c = alpha(theme::VIOLET, if hovered { 0.8 } else { 0.4 });
+    if hovered {
+        p.rect_filled(box_r, CornerRadius::same(CARD_RADIUS), alpha(theme::VIOLET, 0.08));
+    }
+    for (a, b) in [(box_r.left_top(), box_r.right_top()), (box_r.right_top(), box_r.right_bottom()), (box_r.right_bottom(), box_r.left_bottom()), (box_r.left_bottom(), box_r.left_top())] {
+        p.extend(Shape::dashed_line(&[a, b], Stroke::new(1.0_f32, c), 4.0, 3.0));
+    }
+    let m = box_r.center();
+    let s = Stroke::new(1.8_f32, if hovered { theme::TEXT } else { theme::MUTED });
+    p.line_segment([m - vec2(7.0, 0.0), m + vec2(7.0, 0.0)], s);
+    p.line_segment([m - vec2(0.0, 7.0), m + vec2(0.0, 7.0)], s);
+    let popup = add_effect_menu();
+    let resp = resp.on_hover_text("Add an effect to the rack");
+    if resp.clicked() {
+        ui.memory_mut(|mem| mem.toggle_popup(popup));
+    }
+    #[allow(deprecated)]
+    egui::popup::popup_above_or_below_widget(ui, popup, &resp, egui::AboveOrBelow::Above, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
+        ui.set_min_width(250.0);
+        let mut c = acc.chain();
+        let mut picked = false;
+        for id in c.absent().collect::<Vec<_>>() {
+            let card = &UNIT_CARDS[id as usize];
+            let text = egui::RichText::new(format!("{}   ", card.title)).strong().color(theme::accent(card.accent));
+            let r = ui.horizontal(|ui| {
+                let b = ui.add(egui::Button::new(text).frame(false));
+                ui.label(egui::RichText::new(UNIT_BLURBS[id as usize]).color(theme::MUTED).size(11.0));
+                b
+            });
+            if r.inner.clicked() || r.response.interact(Sense::click()).clicked() {
+                c.add(id);
+                picked = true;
+            }
+        }
+        if picked {
+            acc.set_chain(c);
+            ui.memory_mut(|mem| mem.close_popup());
+        }
+    });
+    r
+}
+
 fn drop_hint(ui: &mut egui::Ui, h: f32, text: &str) {
     let (r, _) = ui.allocate_exact_size(vec2(120.0, h), Sense::hover());
     let r = r.shrink2(vec2(4.0, 10.0));
@@ -480,11 +563,11 @@ mod tests {
     fn place_moves_within_a_side() {
         let c = ChainOrder::default();
         // glow to the front
-        assert_eq!(place(c, GLOW, false, 0).order, [5, 0, 1, 2, 3, 4]);
+        assert_eq!(place(c, GLOW, false, 0).iter().collect::<Vec<_>>(), [5, 0, 1, 2, 3, 4]);
         // edges to the end
-        assert_eq!(place(c, EDGES, false, usize::MAX).order, [1, 2, 3, 4, 5, 0]);
+        assert_eq!(place(c, EDGES, false, usize::MAX).iter().collect::<Vec<_>>(), [1, 2, 3, 4, 5, 0]);
         // shape one to the right (after pixelate)
-        assert_eq!(place(c, SHAPE, false, 2).order, [0, 2, 1, 3, 4, 5]);
+        assert_eq!(place(c, SHAPE, false, 2).iter().collect::<Vec<_>>(), [0, 2, 1, 3, 4, 5]);
     }
 
     #[test]
@@ -566,7 +649,7 @@ mod tests {
         let edges = gui.chain_ui.units.iter().find(|u| u.0 == EDGES).unwrap().1;
         let from = title_of(&gui, GLOW);
         drag(&ctx, &acc, &mut gui, from, pos2(edges.left() + 4.0, edges.center().y));
-        assert_eq!(acc.chain().order, [GLOW, 0, 1, 2, 3, 4]);
+        assert_eq!(acc.chain().iter().collect::<Vec<_>>(), [GLOW, 0, 1, 2, 3, 4]);
         assert_eq!(gui.chain_ui.dragging, None);
     }
 
@@ -589,6 +672,43 @@ mod tests {
         let from = title_of(&gui, PIXELATE);
         drag(&ctx, &acc, &mut gui, from, zone.center());
         assert!(acc.chain().is_in_loop(PIXELATE));
+    }
+
+    fn click(ctx: &egui::Context, acc: &Fake, gui: &mut Gui, at: Pos2) {
+        use egui::{Event, PointerButton};
+        let press = |pressed| Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers: Default::default() };
+        frame(ctx, acc, gui, vec![Event::PointerMoved(at), press(true)]);
+        frame(ctx, acc, gui, vec![press(false)]);
+        frame(ctx, acc, gui, vec![]);
+    }
+
+    #[test]
+    fn the_add_slot_opens_a_menu_and_new_cards_join_the_rack() {
+        use spectral_core::order::{DITHER, SCANLINES};
+        let ctx = egui::Context::default();
+        let acc = Fake::default();
+        let mut gui = Gui::default();
+        frame(&ctx, &acc, &mut gui, vec![]);
+        frame(&ctx, &acc, &mut gui, vec![]);
+        let slot = gui.chain_ui.add_slot.expect("+ slot shown while units are outside the rack");
+        click(&ctx, &acc, &mut gui, slot.center());
+        assert!(ctx.memory(|m| m.is_popup_open(add_effect_menu())), "clicking + opens the menu");
+        // a new unit in the rack gets a card, and can be dragged to the front
+        let mut c = ChainOrder::default();
+        c.add(DITHER);
+        acc.chain.set(c);
+        frame(&ctx, &acc, &mut gui, vec![]);
+        frame(&ctx, &acc, &mut gui, vec![]);
+        assert_eq!(gui.chain_ui.units.len(), 7);
+        let edges = gui.chain_ui.units.iter().find(|u| u.0 == EDGES).unwrap().1;
+        let from = title_of(&gui, DITHER);
+        drag(&ctx, &acc, &mut gui, from, pos2(edges.left() + 4.0, edges.center().y));
+        assert_eq!(acc.chain().iter().next(), Some(DITHER));
+        // a full rack has no + slot (it scrolls instead)
+        acc.chain.set(ChainOrder::with_rack(&[0, 1, 2, 3, 4, 5, 6, 7, 8, SCANLINES]));
+        frame(&ctx, &acc, &mut gui, vec![]);
+        assert!(gui.chain_ui.add_slot.is_none());
+        assert_eq!(gui.chain_ui.units.len(), 10);
     }
 
 }

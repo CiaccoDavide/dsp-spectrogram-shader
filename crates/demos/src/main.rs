@@ -62,6 +62,13 @@ const SAMPLES: &[Sample] = &[
     Sample { stem: "guitar-hall-of-mirrors", source: "guitar", preset: Some("Hall of Mirrors"), snapshots: &[] },
     Sample { stem: "synth-halo-choir", source: "synth", preset: Some("Halo Choir"), snapshots: &[] },
     Sample { stem: "guitar-underwater-bells", source: "guitar", preset: Some("Underwater Bells"), snapshots: &[] },
+    Sample { stem: "drums-scattered-echoes", source: "drums", preset: Some("Scattered Echoes"), snapshots: &[] },
+    Sample { stem: "drums-spectral-chirp", source: "drums", preset: Some("Spectral Chirp"), snapshots: &[] },
+    Sample { stem: "synth-wavefolder", source: "synth", preset: Some("Wavefolder"), snapshots: &[] },
+    Sample { stem: "guitar-neon-rings", source: "guitar", preset: Some("Neon Rings"), snapshots: &[] },
+    Sample { stem: "drums-glitter", source: "drums", preset: Some("Glitter"), snapshots: &[] },
+    Sample { stem: "synth-barber-pole", source: "synth", preset: Some("Barber Pole"), snapshots: &[] },
+    Sample { stem: "guitar-dissolve", source: "guitar", preset: Some("Dissolve"), snapshots: &[] },
     Sample { stem: "guitar-frozen", source: "guitar", preset: Some("Frozen Drone"), snapshots: &[0.45, 1.6, 2.75] },
 ];
 

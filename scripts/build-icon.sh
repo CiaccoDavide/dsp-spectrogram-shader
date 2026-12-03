@@ -1,13 +1,17 @@
 #!/bin/sh
-# Render assets/icon/spectromorph.svg to PNGs and a macOS .icns (headless Chrome, sips, iconutil).
+# Build the app icon from assets/icon/icon-source.png (a rounded tile on black):
+# cut the tile out with a rounded mask, centre it on a transparent 1024 canvas
+# (macOS icon proportions), then make icon-1024.png, icon-256.png and the .icns.
+# Needs ImageMagick; sips and iconutil come with macOS.
 set -e
 cd "$(dirname "$0")/.."
-CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 dir=assets/icon
+src=$dir/icon-source.png
 tmp=$(mktemp -d)
-printf '<html><body style="margin:0;background:transparent"><img src="file://%s/%s/spectromorph.svg" width="1024" height="1024"></body></html>' "$PWD" "$dir" > "$tmp/icon.html"
-"$CHROME" --headless=new --disable-gpu --hide-scrollbars --default-background-color=00000000 \
-  --window-size=1024,1024 --allow-file-access-from-files --screenshot="$PWD/$dir/icon-1024.png" "file://$tmp/icon.html" 2>/dev/null
+# the tile's bounds and corner radius in the source image (1254 x 1254)
+magick "$src" -crop 1138x1126+57+58 +repage "$tmp/tile.png"
+magick -size 1138x1126 xc:none -tile "$tmp/tile.png" -draw "roundrectangle 0,0 1137,1125 250,250" \
+  -resize 860x860 -background none -gravity center -extent 1024x1024 "$dir/icon-1024.png"
 sips -z 256 256 "$dir/icon-1024.png" --out "$dir/icon-256.png" >/dev/null
 set=$tmp/Spectromorph.iconset
 mkdir -p "$set"

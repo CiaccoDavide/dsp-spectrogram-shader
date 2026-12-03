@@ -30,7 +30,7 @@ fn burst(hz: f32, on: f32, total: f32) -> Vec<f32> {
 }
 
 fn order(ids: [u8; 6]) -> ChainOrder {
-    ChainOrder { order: ids, ..ChainOrder::default() }
+    ChainOrder::with_rack(&ids)
 }
 
 fn diff(a: &[f32], b: &[f32]) -> f32 {

@@ -7,10 +7,14 @@
 //! with bloom last, as in a renderer; [`ChainOrder`](crate::ChainOrder) can change it.
 
 pub mod contrast;
+pub mod displace;
+pub mod dither;
 pub mod edges;
+pub mod fold;
 pub mod glow;
 pub mod pixelate;
 pub mod posterize;
+pub mod scanlines;
 pub mod warp;
 
 /// Box blur of `src` with the given radius into `dst`, using prefix sums.

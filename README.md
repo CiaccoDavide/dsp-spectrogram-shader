@@ -112,6 +112,20 @@ The same effects in a different order sound different. These presets move cards 
 | **Shattered Mirror** | The mirrored spectrum is broken into blocks | Geometry ▸ Pixelate | <img src="docs/media/drums-shattered-mirror.png" width="420"> | [▶ drums-shattered-mirror.mp3](docs/media/drums-shattered-mirror.mp3) |
 | **Lens Flare** | A wide glow pulled back into hard, bright points by contrast | Glow ▸ Shape | <img src="docs/media/synth-lens-flare.png" width="420"> | [▶ synth-lens-flare.mp3](docs/media/synth-lens-flare.mp3) |
 
+### Image effects II
+
+Four more effects that treat the spectrogram as a greyscale image. They aren't in the default rack: these presets add them with the **+** slot.
+
+| Preset | Sound | Chain | Spectrogram | Listen |
+|---|---|---|---|---|
+| **Scattered Echoes** | Each of 12 bands arrives at its own random time, re-rolled twice a second | + Displace | <img src="docs/media/drums-scattered-echoes.png" width="420"> | [▶ drums-scattered-echoes.mp3](docs/media/drums-scattered-echoes.mp3) |
+| **Spectral Chirp** | The highs arrive later than the lows, so every hit becomes a rising sweep | + Displace | <img src="docs/media/drums-spectral-chirp.png" width="420"> | [▶ drums-spectral-chirp.mp3](docs/media/drums-spectral-chirp.mp3) |
+| **Wavefolder** | The loudest partials fold back down and the middle levels light up: a hollow, inside-out tail | + Fold | <img src="docs/media/synth-wavefolder.png" width="420"> | [▶ synth-wavefolder.mp3](docs/media/synth-wavefolder.mp3) |
+| **Neon Rings** | Levels wrap around three times, then glow: bright contour rings in the decay | + Fold ▸ Glow | <img src="docs/media/guitar-neon-rings.png" width="420"> | [▶ guitar-neon-rings.mp3](docs/media/guitar-neon-rings.mp3) |
+| **Glitter** | 1-bit error diffusion breaks the tail into sparkling points | + Dither | <img src="docs/media/drums-glitter.png" width="420"> | [▶ drums-glitter.mp3](docs/media/drums-glitter.mp3) |
+| **Barber Pole** | Stripes scroll up the spectrum forever over a long tail | + Scanlines | <img src="docs/media/synth-barber-pole.png" width="420"> | [▶ synth-barber-pole.mp3](docs/media/synth-barber-pole.mp3) |
+| **Dissolve** | Dither on every repeat: the tail dissolves into sparks as it fades | ↺ + Dither | <img src="docs/media/guitar-dissolve.png" width="420"> | [▶ guitar-dissolve.mp3](docs/media/guitar-dissolve.mp3) |
+
 ### Loop FX (experimental)
 
 These effects sit inside the feedback loop, so they act again on every repeat of the tail.
@@ -130,7 +144,7 @@ These effects sit inside the feedback loop, so they act again on every repeat of
 |---|---|---|---|---|
 | **Frozen Drone** | Three snapshots taken during the arpeggio keep ringing under the live tail | default | <img src="docs/media/guitar-frozen.png" width="420"> | [▶ guitar-frozen.mp3](docs/media/guitar-frozen.mp3) |
 
-In the **Chain** column, *default* means Edges ▸ Shape ▸ Pixelate ▸ Posterize ▸ Geometry ▸ Glow, and ↺ marks effects placed inside the feedback loop. Only the effects that are switched on are listed.
+In the **Chain** column, *default* means Edges ▸ Shape ▸ Pixelate ▸ Posterize ▸ Geometry ▸ Glow, ↺ marks effects placed inside the feedback loop, and + marks effects added to the rack. Only the effects that are switched on are listed.
 
 ### On screen
 
@@ -151,7 +165,8 @@ In the **Chain** column, *default* means Edges ▸ Shape ▸ Pixelate ▸ Poster
   - Smear, pitch glide and shimmer inside the feedback loop.
 - **Image effects as sound effects.**
   - Glow / bloom, sharpen and contrast, edge detection, pixelate in time and frequency, posterize, mirror, warp and wobble, applied after the loop like a post-processing pass.
-  - **Your order**: drag the effect cards to reorder them, and switch each one on or off.
+  - Four more to add from the rack's **+** slot: **Band displace** (a spectral delay per band), **Gradient fold** (levels loop N times, a spectral wavefolder), **Dither** (error diffusion) and **Scanlines** (scrolling stripes).
+  - **Your rack, your order**: add and remove effects, drag the cards to reorder them, and switch each one on or off.
   - **Loop FX** (experimental): drop an effect *inside* the feedback loop, so it acts again on every repeat of the tail.
 - **Freeze snapshots.**
   - Capture the current image as a layer that sustains forever while the effect keeps running on your live playing.
@@ -161,7 +176,7 @@ In the **Chain** column, *default* means Edges ▸ Shape ▸ Pixelate ▸ Poster
   - The wet path uses low-delay asymmetric STFT windows, down to 1.3 ms, with a gliding **Pre-delay** from 1 to 500 ms.
 - **Stereo or mono.** Use left, right, both, or a forced mono sum as the source. The output is always a wide stereo tail.
 - **Presets.**
-  - 24 factory sounds, including reordered chains and Loop FX; save, rename and delete your own.
+  - 31 factory sounds, including reordered chains, the added effects and Loop FX; save, rename and delete your own.
   - Plain JSON files that are easy to share, and stay compatible as parameters are added.
 - **A plugin and a standalone app.**
   - VST3 and CLAP for Ableton Live, Bitwig, Reaper, Studio One, Cubase and more, with tail reporting, bypass, automation and MIDI-triggered freezes.
@@ -259,10 +274,15 @@ The install script moves any previous version into a dated backup folder first. 
   - **Snapshot** captures the current image and **Clear all** releases everything.
 - **Modules**, laid out as the signal chain they control:
   - **Row 1, the feedback loop**: Feedback ▸ Time blur ▸ ↺, then Freeze, with Output on the right.
-  - **Row 2, the image effects**: one card per effect, in the order they run. Drag a card by its title to reorder; the accent bar shows where it will land.
-  - **⏻** on a card switches that effect off (the knobs keep their values). Right-click a title for Move left / right, Switch off, and Reset effect order.
+  - **Row 2, the image-effect rack**: one card per effect in the rack, in the order they run. Drag a card by its title to reorder; the accent bar shows where it will land. A rack wider than the window scrolls sideways.
+  - **+** at the end of the rack lists the effects that aren't in it, each with a one-line description. Pick one and it joins the end of the chain.
+  - **⏻** on a card switches that effect off (the knobs keep their values). Right-click a title for Move left / right, Switch off, Remove from rack, and Reset effect order (back to the default six). A removed effect keeps its knob settings for when you add it back.
   - **Loop FX** (top right, experimental) opens a drop zone inside the loop bracket. Effects dropped there run on the fed-back tail.
   - Knobs: drag vertically to turn (hold Shift for fine control), scroll to nudge, double-click to reset.
+
+<p align="center">
+<img src="docs/media/screenshot-rack.png" alt="The image-effect rack with the + menu open, listing Displace, Fold, Dither and Scanlines" width="70%">
+</p>
 
 <p align="center">
 <img src="docs/media/screenshot-loop.png" alt="Crystallizing Tail: Pixelate and Posterize dropped inside the feedback loop" width="70%">
@@ -270,7 +290,7 @@ The install script moves any previous version into a dated backup folder first. 
 
 ### Presets
 
-The menu lists 24 factory presets, all of them shown with audio under [Listen](#listen). Your own presets are listed below them.
+The menu lists 31 factory presets, all of them shown with audio under [Listen](#listen). Your own presets are listed below them.
 
 - **Saving**: **Save** stores the current sound as a new preset. If you've changed one of *your* presets, it overwrites that one; an amber dot next to the name marks unsaved changes.
 - **Managing**: the menu can also rename, delete (click twice to confirm), open the folder and rescan it.
@@ -278,7 +298,7 @@ The menu lists 24 factory presets, all of them shown with audio under [Listen](#
   - macOS: `~/Library/Application Support/Spectromorph/Presets`
   - Windows: `%APPDATA%\Spectromorph\Presets`
   - Linux: `~/.config/spectromorph/presets`
-- **Effect order**: a preset also stores the image-effect order, which effects are off and which sit in the loop, as readable names (`"chain": {"order": ["glow", "pixelate", …], "off": [], "loop": []}`).
+- **Effect rack**: a preset also stores the image-effect rack (which effects are in it, in order), which are off and which sit in the loop, as readable names (`"chain": {"order": ["glow", "pixelate", …], "off": [], "loop": []}`). Effects not listed in `order` are out of the rack, so older presets, which list the original six, load unchanged.
 - **Compatibility**: unknown IDs are ignored, missing ones use the default, and out-of-range values are clamped. Old presets keep loading as parameters are added.
 
 ## Controls
@@ -307,6 +327,19 @@ The menu lists 24 factory presets, all of them shown with audio under [Listen](#
 | **Glow** | Glow | 0–100% (0%) | Bloom: loud partials grow a soft halo in time and frequency |
 | | Threshold | −80–0 dB (−30) | Only partials above this level glow |
 | | Size | 0–100% (30%) | Halo spread |
+| **Displace** | Time | 0–1000 ms (0) | The longest band delay. 0 is off |
+| | Bands | 2–32 (8) | Number of bands, evenly spaced on a log-frequency axis |
+| | Shape | ±1 (0) | −1 delays the lows most, 0 gives each band a random delay, +1 delays the highs most |
+| | Rate | 0–4 Hz (0) | How often the random pattern re-rolls (each band glides to its new delay) |
+| **Fold** | Fold | 1–8× (1×) | How many times the level gradient repeats: levels reach the top N times faster and loop back. 1 is off |
+| | Shape | 0–100% (0%) | Smooth triangle fold (0) to hard saw wrap (100%) |
+| | Floor | −96 to −24 dB (−72) | Levels this far below the column's loudest bin are left alone |
+| **Dither** | Dither | 0–100% (0%) | Blends in an error-diffused version with few levels: sparse, sparkling partials |
+| | Levels | 2–16 (2) | Levels between the column's peak and 60 dB below it |
+| **Scanlines** | Depth | 0–100% (0%) | How much the bins between the stripes are turned down |
+| | Lines | 1–24 /oct (6) | Stripe spacing |
+| | Width | 0–100% (50%) | Stripe width |
+| | Scroll | ±4 Hz (0) | Moves the stripes up (+) or down (−) the spectrum, endlessly |
 | **Output** | Mix | 0–100% (50%) | Dry/wet. 50% is both at full level |
 | | Output | −30–+12 dB (0) | Output gain |
 | | Pre-delay | 1–500 ms (3 ms) | Wet delay. Short values use low-delay windows; see [Latency](#latency) |
@@ -314,7 +347,7 @@ The menu lists 24 factory presets, all of them shown with audio under [Listen](#
 | | Blend | Max / Sum | How the input combines with the tail |
 | **Input strip** | Input | Stereo / L / R / Sum | Which channels feed the effect |
 
-The image effects (Edges to Glow) are listed in their default order; drag the cards to change it. The order is saved in presets and with the DAW project, but it isn't an automatable parameter.
+The first six image effects (Edges to Glow) make up the default rack and are listed in their default order; Displace, Fold, Dither and Scanlines are added with **+**. Drag the cards to change the order. The order is saved in presets and with the DAW project, but it isn't an automatable parameter.
 
 ## How it works
 
@@ -325,13 +358,14 @@ in ──┬──────────────────────�
                    ▲                                         │
                    └──────────── feedback texture ───────────┘   (the previous output column)
 
-Image FX, default order:  Edges ▶ Shape ▶ Pixelate ▶ Posterize ▶ Geometry ▶ Glow   (drag to reorder)
+Image FX, default rack:  Edges ▶ Shape ▶ Pixelate ▶ Posterize ▶ Geometry ▶ Glow   (drag to reorder)
+          add with +:    Displace · Fold · Dither · Scanlines
 ```
 
 The order every column goes through:
 1. **The feedback loop**: Shift (Glide, Shimmer) ▸ Smear ▸ Decay (RT60, Damping, Max/Sum blend with the input) ▸ Phase (Diffusion), then any effects you placed in the loop.
 2. **Snapshots** are added on top. They never feed back into the tail.
-3. **Image FX**, in the order of the cards: by default Edges ▸ Shape (Sharpen, Contrast) ▸ Pixelate ▸ Posterize ▸ Geometry (Mirror, Warp, Wobble) ▸ Glow, so bloom comes last as in a renderer.
+3. **Image FX**, the effects in the rack, in the order of the cards: by default Edges ▸ Shape (Sharpen, Contrast) ▸ Pixelate ▸ Posterize ▸ Geometry (Mirror, Warp, Wobble) ▸ Glow, so bloom comes last as in a renderer.
 4. Back to audio, then Pre-delay, Mix and Output.
 
 **Kernels as shaders.** Each STFT hop produces one column of the image.
@@ -340,8 +374,14 @@ The order every column goes through:
 - Phase comes from a phase vocoder: each bin advances at its measured frequency, plus random jitter scaled by Diffusion.
 
 **Image FX.** The effects in [`post/`](crates/spectral-core/src/post) run after the loop, like post-processing in a game renderer. They shape what you hear but don't feed back into the tail.
-- Their order is a [`ChainOrder`](crates/spectral-core/src/order.rs): a permutation plus "off" and "in loop" bitmasks, packed into one `u64` so the UI hands it to the audio thread through an atomic. Order matters: glow before pixelate quantizes the halo too, and pixelate before glow keeps it soft.
+- The rack is a [`ChainOrder`](crates/spectral-core/src/order.rs): a permutation of all ten effects whose first `len` entries are the rack, plus "off" and "in loop" bitmasks, packed into one `u64` so the UI hands it to the audio thread through an atomic. Effects outside the rack cost nothing; one that joins the rack starts with cleared state. Order matters: glow before pixelate quantizes the halo too, and pixelate before glow keeps it soft.
 - **Loop FX (experimental).** An effect placed in the loop runs on the output that becomes the next frame's feedback, so it compounds on every repeat: pixelate crystallizes the tail, warp makes it fan out like a second shimmer. Glow, edges and contrast can add energy, so an energy guard scales the loop back to its energy before those effects. That way the Decay kernel's RT60 still bounds the tail and nothing runs away. An effect that changes sides starts with cleared state. Effects that boost peaks (Shape's sharpen and contrast) compound on every frame inside the loop, so even small amounts quickly narrow the tail to a few partials; effects that move or quantize energy (Geometry, Pixelate, Posterize, Glow) are the musical ones there.
+
+**The image effects II.**
+- **Band displace** records past columns on the fixed 5.33 ms reference grid (up to 1 s) and reads each band from its own delay, interpolating between columns. Each delayed bin accumulates its true phase advance, as in a phase vocoder, so delayed partials keep their pitch.
+- **Gradient fold** maps each bin's level, from Floor to the column's peak, to 0–1, multiplies it by N and folds it back with a triangle or wraps it with a saw: the "gradient doubling" of an image's levels. The output never rises above the input's peak.
+- **Dither** quantizes each column to a few levels below its peak with Floyd–Steinberg error diffusion: the error spreads to the next bin and to the next column, so partials sparkle in time as well as frequency. The result is scaled back to the column's power.
+- **Scanlines** is a gain mask of raised-cosine stripes on the log-frequency axis that can scroll, so it can only remove energy.
 
 **Snapshots.** A snapshot stores a column's magnitudes and each bin's true phase advance. It then resynthesizes that column on every frame, so it rings at the right pitch indefinitely. Snapshots enter after the loop and before the image FX, so glow, warp and the rest affect them too.
 
@@ -417,7 +457,7 @@ cargo build -p spectromorph --features assert_process_allocs # panic if process(
 **Regenerating the media in this README:**
 
 ```sh
-./scripts/build-icon.sh                              # assets/icon/*.png + Spectromorph.icns from the SVG (needs Chrome)
+./scripts/build-icon.sh                              # assets/icon/*.png + Spectromorph.icns from icon-source.png (needs ImageMagick)
 ./scripts/build-manual.sh                            # docs/Spectromorph-Manual.pdf from docs/manual/manual.html (needs Chrome)
 cargo run --release -p spectromorph_demos            # docs/media/*.mp3 + *.png (needs lame or ffmpeg)
 cargo run --release -p spectromorph_live -- --demo guitar --preset Cathedral --palette Magma \
@@ -446,7 +486,7 @@ crates/
     src/ui/            egui interface: layout, draggable effect chain, knobs, spectrogram view, preset bar, theme
   live/            standalone app: cpal I/O with an elastic buffer, device and channel pickers, demo mode
   demos/           renders the README's sound samples and spectrograms
-assets/icon/       the app icon: SVG master, PNGs and .icns (scripts/build-icon.sh)
+assets/icon/       the app icon: source image, PNGs and .icns (scripts/build-icon.sh)
 docs/manual/       the owner's manual source (HTML, printed to docs/Spectromorph-Manual.pdf)
 scripts/           install-macos.sh, validate.sh, build-manual.sh, build-icon.sh
 xtask/             nih-plug bundler (cargo xtask bundle …)

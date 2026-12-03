@@ -5,11 +5,11 @@
 pub mod chain;
 pub mod knob;
 pub mod layout;
-pub mod logo;
 pub mod preset_bar;
 pub mod theme;
 pub mod view;
 
+pub use chain::add_effect_menu;
 pub use layout::{draw, ParamAccess};
 pub use view::{Palette, SpectrogramView};
 

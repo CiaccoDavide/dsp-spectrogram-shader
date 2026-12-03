@@ -62,7 +62,33 @@ pub struct Uniforms {
     pub wobble: f32,
     /// Wobble speed in Hz.
     pub wobble_hz: f32,
-    /// Order of the post units, which are off, and which run inside the loop.
+    /// Band displace: longest band delay in ms (0 = off).
+    pub disp_time: f32,
+    /// Band displace: number of bands (log-spaced).
+    pub disp_bands: f32,
+    /// Band displace: −1 lows late, 0 random, +1 highs late.
+    pub disp_shape: f32,
+    /// Band displace: how often the random pattern re-rolls, in Hz (0 = fixed).
+    pub disp_rate: f32,
+    /// Gradient fold: how many times the level gradient repeats (1 = off).
+    pub fold: f32,
+    /// Gradient fold: 0 = smooth triangle fold, 1 = hard saw wrap.
+    pub fold_shape: f32,
+    /// Gradient fold: levels this far below the column's loudest bin (dB) and lower are left alone.
+    pub fold_floor_db: f32,
+    /// Dither amount (0..1, 0 = off).
+    pub dither: f32,
+    /// Dither: number of levels (2..16).
+    pub dither_levels: f32,
+    /// Scanlines depth (0..1, 0 = off).
+    pub scan: f32,
+    /// Scanlines per octave.
+    pub scan_lines: f32,
+    /// Scanline duty cycle (0..1).
+    pub scan_width: f32,
+    /// Scanline scroll speed in stripes per second (+ = up).
+    pub scan_rate: f32,
+    /// The post-unit rack: which units run, their order, which are off, and which run inside the loop.
     pub chain: ChainOrder,
 }
 
@@ -93,6 +119,19 @@ impl Default for Uniforms {
             warp: 0.0,
             wobble: 0.0,
             wobble_hz: 0.5,
+            disp_time: 0.0,
+            disp_bands: 8.0,
+            disp_shape: 0.0,
+            disp_rate: 0.0,
+            fold: 1.0,
+            fold_shape: 0.0,
+            fold_floor_db: -72.0,
+            dither: 0.0,
+            dither_levels: 2.0,
+            scan: 0.0,
+            scan_lines: 6.0,
+            scan_width: 0.5,
+            scan_rate: 0.0,
             chain: ChainOrder::default(),
         }
     }

@@ -269,10 +269,7 @@ fn snowflake(p: &egui::Painter, c: egui::Pos2, r: f32, color: Color32) {
 
 fn header(ui: &mut egui::Ui, acc: &impl ParamAccess, gui: &mut Gui) {
     ui.horizontal_centered(|ui| {
-        // mark and wordmark
-        let (m, _) = ui.allocate_exact_size(vec2(30.0 * super::logo::ASPECT, 30.0), Sense::hover());
-        super::logo::paint_mark(ui.painter(), m.translate(vec2(0.0, -2.0)));
-        ui.add_space(10.0);
+        // wordmark
         let word = ui.painter().layout_job(theme::spaced("Spectromorph", 20.0, theme::TEXT, 5.0));
         let (r, _) = ui.allocate_exact_size(word.size() + vec2(0.0, 14.0), Sense::hover());
         let p = ui.painter();
@@ -398,8 +395,10 @@ mod tests {
         let ctx = egui::Context::default();
         let _ = ctx.run(Default::default(), |ctx| {
             egui::CentralPanel::default().show(ctx, |ui| {
-                let cards: f32 = UNIT_CARDS.iter().map(|c| super::chain::card_width(ui, c)).sum();
-                let width = cards + 7.0 * 16.0 + 6.0 + 36.0;
+                // the default rack (the first six units), its arrows and the + slot
+                let n = spectral_core::order::DEFAULT_RACK;
+                let cards: f32 = UNIT_CARDS[..n].iter().map(|c| super::chain::card_width(ui, c)).sum();
+                let width = cards + (n + 1) as f32 * 16.0 + 6.0 + 36.0 + 44.0;
                 assert!(width <= crate::EDITOR_SIZE.0 as f32, "post row {width}");
                 let row1: f32 = [&FEEDBACK, &TIME_BLUR, &FREEZE, &OUTPUT].iter().map(|c| super::chain::card_width(ui, c)).sum();
                 // with Loop FX on, the loop zone gets what is left: room for at least one 2-knob card

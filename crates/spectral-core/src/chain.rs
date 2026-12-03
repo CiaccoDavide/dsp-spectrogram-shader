@@ -3,7 +3,10 @@
 use crate::frame::SpectralFrame;
 use crate::kernel::{FrameCtx, Kernel, KernelIo, PostKernel, Uniforms};
 use crate::kernels::{decay::Decay, phase::Phase, shift::Shift, smear::Smear};
-use crate::post::{contrast::Contrast, edges::Edges, glow::Glow, pixelate::Pixelate, posterize::Posterize, warp::Warp};
+use crate::post::{
+    contrast::Contrast, displace::Displace, dither::Dither, edges::Edges, fold::Fold, glow::Glow, pixelate::Pixelate,
+    posterize::Posterize, scanlines::Scanlines, warp::Warp,
+};
 use crate::snapshot::SnapshotBank;
 use crate::delay::DelayLine;
 use crate::stft::{mode_for, Stft, WindowMode};
@@ -24,8 +27,10 @@ pub struct SpectralChain {
     window_gain: f32,
     incoherent_scale: f32,
     frame_index: u64,
-    /// The loop placement used on the previous frame, to reset units that move.
-    last_in_loop: u8,
+    /// The loop placement and rack used on the previous frame, to reset units that
+    /// move or join the rack.
+    last_in_loop: u16,
+    last_rack: u16,
 }
 
 /// The default chain: feedback image operations first, then decay and phase.
@@ -35,8 +40,9 @@ pub fn default_kernels() -> Vec<Box<dyn Kernel>> {
 
 /// The default post-processing pass, indexed by the unit ids in [`crate::order`]:
 /// Edges, Shape (sharpen + contrast), Pixelate, Posterize, Geometry (mirror, warp,
-/// wobble), Glow. [`ChainOrder`](crate::ChainOrder) sets the order they run in; by default bloom
-/// comes last, as in a renderer.
+/// wobble), Glow, then the units outside the default rack: Displace, Fold, Dither,
+/// Scanlines. [`ChainOrder`](crate::ChainOrder) sets which run and in what order; by
+/// default bloom comes last, as in a renderer.
 pub fn default_post() -> Vec<Box<dyn PostKernel>> {
     vec![
         Box::new(Edges::default()),
@@ -45,6 +51,10 @@ pub fn default_post() -> Vec<Box<dyn PostKernel>> {
         Box::new(Posterize),
         Box::new(Warp::default()),
         Box::new(Glow::default()),
+        Box::new(Displace::default()),
+        Box::new(Fold),
+        Box::new(Dither::default()),
+        Box::new(Scanlines::default()),
     ]
 }
 
@@ -83,6 +93,7 @@ impl SpectralChain {
             incoherent_scale: 1.0,
             frame_index: 0,
             last_in_loop: 0,
+            last_rack: 0,
         };
         s.reset();
         s
@@ -190,11 +201,14 @@ impl SpectralChain {
         }
         let chain = uniforms.chain;
         let bins = self.fft_size / 2 + 1;
-        // a unit that changes sides starts clean instead of carrying the other side's history
-        let moved = chain.in_loop ^ self.last_in_loop;
+        // a unit that changes sides, or joins the rack, starts clean instead of
+        // carrying old history
+        let rack = chain.rack_mask();
+        let moved = (chain.in_loop ^ self.last_in_loop) | (rack & !self.last_rack);
         self.last_in_loop = chain.in_loop;
+        self.last_rack = rack;
         if moved != 0 {
-            for (id, p) in self.post.iter_mut().enumerate().take(8) {
+            for (id, p) in self.post.iter_mut().enumerate().take(16) {
                 if moved & (1 << id) != 0 {
                     p.reset(bins);
                 }

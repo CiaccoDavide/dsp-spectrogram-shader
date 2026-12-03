@@ -35,6 +35,10 @@ pub fn accent(group: Group) -> Color32 {
         Group::Geometry => SKY,
         Group::Freeze => ICE,
         Group::Output => WHITE,
+        Group::Displace => SKY,
+        Group::Fold => AMBER,
+        Group::Dither => LIME,
+        Group::Scanlines => ROSE,
     }
 }
 
