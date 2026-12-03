@@ -1,4 +1,4 @@
-//! Plugin editor: the shared Spectro Blur UI, with parameters read and written through nih-plug.
+//! Plugin editor: the shared Spectromorph UI, with parameters read and written through nih-plug.
 
 use crate::specs::{self, SPECS};
 use crate::ui::{self, Gui, Palette, ParamAccess};

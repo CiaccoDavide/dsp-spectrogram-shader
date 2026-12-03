@@ -1,12 +1,12 @@
-//! `spectro_blur_live`: play an instrument through Spectro Blur using any input
+//! `spectromorph_live`: play an instrument through Spectromorph using any input
 //! and output devices, even two separate ones such as the built-in mic and
 //! Bluetooth headphones.
 //!
 //! ```text
-//! spectro_blur_live            # system default devices, pick others in the window
-//! spectro_blur_live --list
-//! spectro_blur_live --input "MacBook Pro Microphone" --output "JBL" [--sample-rate 44100] [--latency-ms 20] [--period 256]
-//! spectro_blur_live --demo guitar --preset Cathedral [--palette Aurora] [--snap 1.5,3] [--mute-first] [--screenshot out.png --after 7]
+//! spectromorph_live            # system default devices, pick others in the window
+//! spectromorph_live --list
+//! spectromorph_live --input "MacBook Pro Microphone" --output "JBL" [--sample-rate 44100] [--latency-ms 20] [--period 256]
+//! spectromorph_live --demo guitar --preset Cathedral [--palette Aurora] [--snap 1.5,3] [--mute-first] [--screenshot out.png --after 7]
 //! ```
 
 mod audio;
@@ -15,18 +15,18 @@ mod shared;
 
 use eframe::egui;
 use shared::Shared;
-use spectro_blur::specs::{self, SPECS};
-use spectro_blur::presets::{self, Preset};
-use spectro_blur::ui::{self, theme, Gui, ParamAccess};
-use spectro_blur::Column;
+use spectromorph::specs::{self, SPECS};
+use spectromorph::presets::{self, Preset};
+use spectromorph::ui::{self, theme, Gui, ParamAccess};
+use spectromorph::Column;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::Arc;
 
 fn usage() -> ! {
     eprintln!(
-        "usage: spectro_blur_live [--list] [--input NAME] [--output NAME] [--sample-rate HZ] \
+        "usage: spectromorph_live [--list] [--input NAME] [--output NAME] [--sample-rate HZ] \
          [--period FRAMES] [--latency-ms MS]\n\
-         \x20      spectro_blur_live --demo guitar|synth|drums [--preset NAME] [--palette NAME] [--snap S,S..] \
+         \x20      spectromorph_live --demo guitar|synth|drums [--preset NAME] [--palette NAME] [--snap S,S..] \
          [--mute-first] [--screenshot PNG] [--after SECONDS]\n\
          Device names can be partial (case-insensitive). Without them, the system defaults are used."
     );
@@ -156,7 +156,7 @@ impl App {
         self.rx = rx;
         match audio::start(&self.opts, self.shared.clone(), tx) {
             Ok(r) => {
-                println!("Spectro Blur live: {} → {} at {} Hz", r.input_name, r.output_name, r.sample_rate);
+                println!("Spectromorph live: {} → {} at {} Hz", r.input_name, r.output_name, r.sample_rate);
                 self.opts.input = Some(r.input_name.clone());
                 self.opts.output = Some(r.output_name.clone());
                 self.opts.channels = Some(r.channels);
@@ -223,13 +223,13 @@ impl ParamAccess for LiveAccess<'_> {
     fn set_blend_sum(&self, v: bool) {
         self.0.blend_sum.store(v, Relaxed)
     }
-    fn triggers(&self) -> &spectro_blur::Triggers {
+    fn triggers(&self) -> &spectromorph::Triggers {
         &self.0.triggers
     }
-    fn input_mode(&self) -> spectro_blur::InputMode {
-        spectro_blur::InputMode::from_index(self.0.input_mode.load(Relaxed))
+    fn input_mode(&self) -> spectromorph::InputMode {
+        spectromorph::InputMode::from_index(self.0.input_mode.load(Relaxed))
     }
-    fn set_input_mode(&self, m: spectro_blur::InputMode) {
+    fn set_input_mode(&self, m: spectromorph::InputMode) {
         self.0.input_mode.store(m.index(), Relaxed)
     }
     fn chain(&self) -> spectral_core::ChainOrder {
@@ -363,18 +363,30 @@ fn session_path() -> Option<std::path::PathBuf> {
     Some(presets::user_dir()?.parent()?.join("live-session.json"))
 }
 
+/// The app icon (Dock and window), decoded from the PNG built by `scripts/build-icon.sh`.
+fn icon() -> egui::IconData {
+    let decoder = png::Decoder::new(&include_bytes!("../../../assets/icon/icon-256.png")[..]);
+    let mut reader = decoder.read_info().expect("embedded icon is a valid PNG");
+    let mut rgba = vec![0; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut rgba).expect("embedded icon decodes");
+    assert_eq!(info.color_type, png::ColorType::Rgba, "icon must be RGBA");
+    rgba.truncate(info.buffer_size());
+    egui::IconData { rgba, width: info.width, height: info.height }
+}
+
 fn main() {
     let (opts, buffer_ms, demo) = parse_args();
     let app = App::new(opts, buffer_ms, demo);
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([spectro_blur::EDITOR_SIZE.0 as f32, spectro_blur::EDITOR_SIZE.1 as f32 + 40.0])
+            .with_inner_size([spectromorph::EDITOR_SIZE.0 as f32, spectromorph::EDITOR_SIZE.1 as f32 + 40.0])
             .with_min_inner_size([1060.0, 660.0])
-            .with_title("Spectro Blur"),
+            .with_title("Spectromorph")
+            .with_icon(icon()),
         ..Default::default()
     };
     if let Err(e) = eframe::run_native(
-        "Spectro Blur",
+        "Spectromorph",
         native,
         Box::new(|cc| {
             ui::theme::apply(&cc.egui_ctx);

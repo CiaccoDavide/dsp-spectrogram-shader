@@ -1,10 +1,11 @@
-//! The look of Spectro Blur, shared by the plugin editor and the live host:
+//! The look of Spectromorph, shared by the plugin editor and the live host:
 //! a dark "darkroom / light table" theme, custom knobs, cards, presets, and
 //! the spectrogram as the centrepiece.
 
 pub mod chain;
 pub mod knob;
 pub mod layout;
+pub mod logo;
 pub mod preset_bar;
 pub mod theme;
 pub mod view;

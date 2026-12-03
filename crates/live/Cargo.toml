@@ -1,12 +1,12 @@
 [package]
-name = "spectro_blur_live"
-description = "Standalone live host for Spectro Blur, with a drift-tolerant buffer between any input and output device"
+name = "spectromorph_live"
+description = "Standalone live host for Spectromorph, with a drift-tolerant buffer between any input and output device"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-spectro_blur = { path = "../plugin" }
+spectromorph = { path = "../plugin" }
 spectral-core = { path = "../spectral-core" }
 cpal = "0.15.3"
 rtrb = "0.3"

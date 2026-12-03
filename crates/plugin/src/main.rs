@@ -1,6 +1,6 @@
 use nih_plug::prelude::*;
-use spectro_blur::SpectroBlur;
+use spectromorph::Spectromorph;
 
 fn main() {
-    nih_export_standalone::<SpectroBlur>();
+    nih_export_standalone::<Spectromorph>();
 }

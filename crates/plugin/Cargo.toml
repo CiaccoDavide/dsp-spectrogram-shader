@@ -1,5 +1,5 @@
 [package]
-name = "spectro_blur"
+name = "spectromorph"
 description = "Spectrogram motion-blur: a spectral reverb built from image operations on the STFT"
 version.workspace = true
 edition.workspace = true
@@ -9,7 +9,7 @@ license.workspace = true
 crate-type = ["cdylib", "lib"]
 
 [[bin]]
-name = "spectro_blur"
+name = "spectromorph"
 path = "src/main.rs"
 
 [features]

@@ -5,11 +5,11 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 status=0
-clap="target/bundled/Spectro Blur.clap"
-vst3="target/bundled/Spectro Blur.vst3"
+clap="target/bundled/Spectromorph.clap"
+vst3="target/bundled/Spectromorph.vst3"
 
 if command -v clap-validator >/dev/null; then
-    # Known failures in the framework (nih-plug), not in Spectro Blur:
+    # Known failures in the framework (nih-plug), not in Spectromorph:
     #  - state-reproducibility-*: nih-plug restores every value but asks the host to rescan them
     #    asynchronously (on the GUI thread), after the validator has already compared them.
     #  - state-invalid-random: nih-plug's CLAP state loader trusts the length prefix of random bytes.

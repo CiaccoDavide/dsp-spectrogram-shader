@@ -1,17 +1,17 @@
 //! Scripted demo mode, used to make the README screenshots:
 //!
 //! ```text
-//! spectro_blur_live --demo guitar --preset "Cathedral" --palette Aurora \
+//! spectromorph_live --demo guitar --preset "Cathedral" --palette Aurora \
 //!     --snap 1.5,3.2 --mute-first --screenshot docs/media/screenshot.png --after 7
 //! ```
 //!
-//! A synthesized source (`spectro_blur::demo`) is played through the engine at
+//! A synthesized source (`spectromorph::demo`) is played through the engine at
 //! real-time pace instead of an audio device (nothing is heard), the script takes
 //! and mutes snapshots, and the window saves its own framebuffer and closes.
 
 use crate::shared::Shared;
 use eframe::egui;
-use spectro_blur::{demo, Column, Engine, SlotCommand};
+use spectromorph::{demo, Column, Engine, SlotCommand};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};

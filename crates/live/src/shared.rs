@@ -1,9 +1,9 @@
 //! State shared between the UI and the audio threads, using only atomics (lock-free).
 
 use spectral_core::{BlendMode, ChainOrder, Uniforms};
-use spectro_blur::presets::Preset;
-use spectro_blur::specs::{self, P, SPECS};
-use spectro_blur::{InputMode, Settings, Triggers};
+use spectromorph::presets::Preset;
+use spectromorph::specs::{self, P, SPECS};
+use spectromorph::{InputMode, Settings, Triggers};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::Arc;
 

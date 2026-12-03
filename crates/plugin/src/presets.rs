@@ -331,19 +331,59 @@ pub fn factory() -> Vec<Preset> {
     ]
 }
 
-/// Where user presets live, per platform.
+/// Where user presets live, per platform. The first call moves the folder of
+/// the app's old name ("Spectro Blur") over, if there is one. Never call this on
+/// the audio thread: it can touch the file system.
 pub fn user_dir() -> Option<PathBuf> {
+    static MIGRATED: std::sync::Once = std::sync::Once::new();
+    let (new, old) = (app_dir("Spectromorph", "spectromorph")?, app_dir("Spectro Blur", "spectro-blur")?);
+    MIGRATED.call_once(|| {
+        if let Err(e) = migrate(&old, &new) {
+            eprintln!("could not move {} to {}: {e}", old.display(), new.display());
+        }
+    });
+    Some(new.join(if cfg!(any(target_os = "macos", target_os = "windows")) { "Presets" } else { "presets" }))
+}
+
+/// The per-user folder for an app name, per platform.
+fn app_dir(name: &str, unix_name: &str) -> Option<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     if cfg!(target_os = "macos") {
-        home.map(|h| h.join("Library/Application Support/Spectro Blur/Presets"))
+        home.map(|h| h.join("Library/Application Support").join(name))
     } else if cfg!(target_os = "windows") {
-        std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("Spectro Blur").join("Presets"))
+        std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join(name))
     } else {
-        std::env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .or_else(|| home.map(|h| h.join(".config")))
-            .map(|c| c.join("spectro-blur/presets"))
+        std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| home.map(|h| h.join(".config"))).map(|c| c.join(unix_name))
     }
+}
+
+/// Move `old` to `new` when only `old` exists. An existing `new` is never touched.
+fn migrate(old: &Path, new: &Path) -> std::io::Result<()> {
+    if new.exists() || !old.is_dir() {
+        return Ok(());
+    }
+    if let Some(parent) = new.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    if std::fs::rename(old, new).is_ok() {
+        return Ok(());
+    }
+    copy_dir(old, new)?;
+    std::fs::remove_dir_all(old)
+}
+
+fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_dir(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
 }
 
 /// A file name for a preset name: letters, digits, spaces, `-` and `_` only.
@@ -523,7 +563,7 @@ mod tests {
     use super::*;
 
     fn temp_dir(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("spectro-blur-presets-{tag}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("spectromorph-presets-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
     }
@@ -620,5 +660,26 @@ mod tests {
         assert_eq!(file_stem("a/b:c"), "a_b_c");
         assert_eq!(file_stem("   "), "preset");
         assert_eq!(file_stem("Café Hall"), "Café Hall");
+    }
+    #[test]
+    fn the_old_folder_moves_to_the_new_name_once() {
+        let root = std::env::temp_dir().join(format!("spectromorph-migrate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (old, new) = (root.join("Spectro Blur"), root.join("Spectromorph"));
+        // nothing to move: no-op
+        migrate(&old, &new).unwrap();
+        assert!(!new.exists());
+        std::fs::create_dir_all(old.join("Presets")).unwrap();
+        std::fs::write(old.join("live-session.json"), "{}").unwrap();
+        std::fs::write(old.join("Presets/Mine.json"), "{}").unwrap();
+        migrate(&old, &new).unwrap();
+        assert!(!old.exists());
+        assert!(new.join("live-session.json").exists() && new.join("Presets/Mine.json").exists());
+        // an existing new folder is never overwritten
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("live-session.json"), "old").unwrap();
+        migrate(&old, &new).unwrap();
+        assert_eq!(std::fs::read_to_string(new.join("live-session.json")).unwrap(), "{}");
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -3142,7 +3142,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "spectro_blur"
+name = "spectromorph"
 version = "0.1.0"
 dependencies = [
  "nih_plug",
@@ -3154,18 +3154,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "spectro_blur_demos"
+name = "spectromorph_demos"
 version = "0.1.0"
 dependencies = [
  "hound",
  "png 0.17.16",
  "realfft",
  "spectral-core",
- "spectro_blur",
+ "spectromorph",
 ]
 
 [[package]]
-name = "spectro_blur_live"
+name = "spectromorph_live"
 version = "0.1.0"
 dependencies = [
  "cpal",
@@ -3173,7 +3173,7 @@ dependencies = [
  "png 0.17.16",
  "rtrb 0.3.6",
  "spectral-core",
- "spectro_blur",
+ "spectromorph",
 ]
 
 [[package]]

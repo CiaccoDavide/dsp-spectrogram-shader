@@ -269,8 +269,11 @@ fn snowflake(p: &egui::Painter, c: egui::Pos2, r: f32, color: Color32) {
 
 fn header(ui: &mut egui::Ui, acc: &impl ParamAccess, gui: &mut Gui) {
     ui.horizontal_centered(|ui| {
-        // wordmark
-        let word = ui.painter().layout_job(theme::spaced("Spectro Blur", 20.0, theme::TEXT, 5.0));
+        // mark and wordmark
+        let (m, _) = ui.allocate_exact_size(vec2(30.0 * super::logo::ASPECT, 30.0), Sense::hover());
+        super::logo::paint_mark(ui.painter(), m.translate(vec2(0.0, -2.0)));
+        ui.add_space(10.0);
+        let word = ui.painter().layout_job(theme::spaced("Spectromorph", 20.0, theme::TEXT, 5.0));
         let (r, _) = ui.allocate_exact_size(word.size() + vec2(0.0, 14.0), Sense::hover());
         let p = ui.painter();
         p.galley(r.min + vec2(1.5, 1.5), word.clone(), alpha(theme::VIOLET, 0.35));

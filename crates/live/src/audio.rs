@@ -15,7 +15,7 @@
 use crate::shared::Shared;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Device, SampleFormat, Stream, StreamConfig};
-use spectro_blur::{Column, Engine};
+use spectromorph::{Column, Engine};
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::Arc;
 use std::time::Instant;

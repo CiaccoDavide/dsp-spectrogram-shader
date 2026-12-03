@@ -1,4 +1,4 @@
-//! Spectro Blur: motion-blur (and glow, sharpen, pixelate, warp…) the spectrogram
+//! Spectromorph: motion-blur (and glow, sharpen, pixelate, warp…) the spectrogram
 //! of whatever you play through it.
 //!
 //! The dry signal goes straight to the output with zero latency. The wet signal
@@ -7,7 +7,7 @@
 //! reports zero latency.
 //!
 //! The crate is also a library: [`engine`], [`specs`] and [`ui`] are reused by
-//! the `spectro_blur_live` host.
+//! the `spectromorph_live` host.
 
 use nih_plug::prelude::*;
 use nih_plug_egui::EguiState;
@@ -208,7 +208,7 @@ unsafe impl Params for BlurParams {
     }
 }
 
-pub struct SpectroBlur {
+pub struct Spectromorph {
     params: Arc<BlurParams>,
     engine: Option<Engine>,
     triggers: Arc<Triggers>,
@@ -219,7 +219,7 @@ pub struct SpectroBlur {
     clear_was: bool,
 }
 
-impl Default for SpectroBlur {
+impl Default for Spectromorph {
     fn default() -> Self {
         let (tx, rx) = rtrb::RingBuffer::new(1024);
         Self {
@@ -234,8 +234,8 @@ impl Default for SpectroBlur {
     }
 }
 
-impl Plugin for SpectroBlur {
-    const NAME: &'static str = "Spectro Blur";
+impl Plugin for Spectromorph {
+    const NAME: &'static str = "Spectromorph";
     const VENDOR: &'static str = "CiaccoDavide";
     const URL: &'static str = "https://github.com/CiaccoDavide/dsp-spectrogram-shader";
     const EMAIL: &'static str = "";
@@ -340,8 +340,8 @@ fn rising(was: &mut bool, now: bool) -> bool {
     edge
 }
 
-impl ClapPlugin for SpectroBlur {
-    const CLAP_ID: &'static str = "com.ciaccodavide.spectro-blur";
+impl ClapPlugin for Spectromorph {
+    const CLAP_ID: &'static str = "com.ciaccodavide.spectromorph";
     const CLAP_DESCRIPTION: Option<&'static str> =
         Some("Spectrogram motion-blur: a spectral reverb and image-FX processor");
     const CLAP_MANUAL_URL: Option<&'static str> = Some(Self::URL);
@@ -354,13 +354,13 @@ impl ClapPlugin for SpectroBlur {
     ];
 }
 
-impl Vst3Plugin for SpectroBlur {
-    const VST3_CLASS_ID: [u8; 16] = *b"SpectroBlurCiacc";
+impl Vst3Plugin for Spectromorph {
+    const VST3_CLASS_ID: [u8; 16] = *b"SpectromorphCDav";
     const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
         &[Vst3SubCategory::Fx, Vst3SubCategory::Reverb];
 }
 
-nih_export_clap!(SpectroBlur);
+nih_export_clap!(Spectromorph);
 
 #[cfg(test)]
 mod tests {
@@ -400,4 +400,4 @@ mod tests {
         assert_eq!(ids.len(), n);
     }
 }
-nih_export_vst3!(SpectroBlur);
+nih_export_vst3!(Spectromorph);

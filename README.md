@@ -1,6 +1,8 @@
 <div align="center">
 
-# Spectro Blur
+<img src="assets/icon/icon-256.png" alt="Spectromorph icon" width="128">
+
+# SPECTROMORPH
 
 **A real-time spectral effect that treats sound as an image.**<br>
 Play a guitar or synth through it, and motion-blur, glow, pixelate, mirror and freeze its spectrogram while you play.
@@ -10,7 +12,9 @@ Play a guitar or synth through it, and motion-blur, glow, pixelate, mirror and f
 [![Platform](https://img.shields.io/badge/macOS-arm64%20%C2%B7%20x86__64-lightgrey?logo=apple)](#getting-started)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-<img src="docs/media/screenshot-main.png" alt="Spectro Blur: the Cathedral preset on a fingerpicked guitar, with two frozen snapshots (one muted)" width="900">
+**[📖 Owner's Manual (PDF)](docs/Spectromorph-Manual.pdf)**
+
+<img src="docs/media/screenshot-main.png" alt="Spectromorph: the Cathedral preset on a fingerpicked guitar, with two frozen snapshots (one muted)" width="900">
 
 </div>
 
@@ -20,7 +24,7 @@ Play a guitar or synth through it, and motion-blur, glow, pixelate, mirror and f
 
 > **What happens to audio if you fade out or motion-blur its spectrogram? Does it behave like a reverb?**
 
-Spectro Blur began as that question and became an instrument. It turns your audio into a spectrogram on the fly with a short-time Fourier transform (STFT). It processes each new column like a fragment shader processes pixels, then turns the image back into sound. The dry signal passes through untouched alongside it.
+Spectromorph began as that question and became an instrument. It turns your audio into a spectrogram on the fly with a short-time Fourier transform (STFT). It processes each new column like a fragment shader processes pixels, then turns the image back into sound. The dry signal passes through untouched alongside it.
 
 **The short answer is yes.**
 - A per-bin exponential fade along the time axis is exactly the envelope of a reverb tail. The decay you set as an RT60 measures within 10% of the target (Schroeder integration, T30), with any FFT size and window mode.
@@ -50,7 +54,7 @@ Spectro Blur began as that question and became an instrument. It turns your audi
 
 Every factory preset is below. Each sample is a synthesized source (no third-party audio) played through the real engine with that preset, exactly as the plugin would process it. The images are spectrograms of the result, on a log frequency axis from 30 Hz to 18 kHz over 10 seconds. Click a name to open the MP3. On GitHub, use the file view's *View raw* or download button to play it.
 
-Regenerate all of them with `cargo run --release -p spectro_blur_demos` (see [Development](#development)).
+Regenerate all of them with `cargo run --release -p spectromorph_demos` (see [Development](#development)).
 
 ### The dry sources
 
@@ -178,10 +182,10 @@ cd dsp-spectrogram-shader
 The quickest way to play. Pick the input and output devices in the window's footer.
 
 ```sh
-cargo run --release -p spectro_blur_live
+cargo run --release -p spectromorph_live
 # or choose devices on start (names can be partial and case-insensitive)
-cargo run --release -p spectro_blur_live -- --input "MacBook Pro Microphone" --output "Headphones"
-cargo run --release -p spectro_blur_live -- --list
+cargo run --release -p spectromorph_live -- --input "MacBook Pro Microphone" --output "Headphones"
+cargo run --release -p spectromorph_live -- --list
 ```
 
 The footer has the device pickers and the **ch** channel picker (`1+2`, `3+4`, … or a single input, such as a guitar in input 2). It also has the **Buffer** slider and a live readout:
@@ -198,11 +202,11 @@ The footer has the device pickers and the **ch** channel picker (`1+2`, `3+4`, �
 ### The plugins
 
 ```sh
-cargo xtask bundle-universal spectro_blur --release   # VST3 + CLAP, arm64 + x86_64 → target/bundled/
+cargo xtask bundle-universal spectromorph --release   # VST3 + CLAP, arm64 + x86_64 → target/bundled/
 ./scripts/install-macos.sh                            # → ~/Library/Audio/Plug-Ins/{VST3,CLAP}
 ```
 
-The install script moves any previous version into a dated backup folder first. `cargo xtask bundle spectro_blur --release` builds for the current architecture only, which is faster.
+The install script moves any previous version into a dated backup folder first. `cargo xtask bundle spectromorph --release` builds for the current architecture only, which is faster.
 
 ## Use in a DAW
 
@@ -213,21 +217,21 @@ The install script moves any previous version into a dated backup folder first. 
 | Cubase, Nuendo | VST3 |
 | Logic Pro, GarageBand | Not yet: these need Audio Units |
 
-**Ableton Live:** open *Settings → Plug-Ins*, turn on **Use VST3 Plug-In User Folder**, then **Rescan**. Spectro Blur appears under *Plug-Ins* as an audio effect.
+**Ableton Live:** open *Settings → Plug-Ins*, turn on **Use VST3 Plug-In User Folder**, then **Rescan**. Spectromorph appears under *Plug-Ins* as an audio effect.
 
 | | |
 |---|---|
 | **Latency** | Reported as 0, because the dry path is direct. The wet path is delayed by exactly the Pre-delay, which is part of the sound, so no delay compensation is needed. |
 | **Tails** | The plugin tells the host how long it rings (Pre-delay + RT60 + Release), so exports, bounces and Ableton's Freeze/Flatten keep the whole tail. While a snapshot is held, it asks the host to keep processing, so a drone sustains after the clip ends. |
 | **Automation** | Every knob, plus **Input**, **Bypass**, **Snapshot** and **Clear snapshots**. Snapshot and Clear fire once each time they switch on, so draw a short pulse in the automation lane. |
-| **MIDI** | Any note-on takes a snapshot, and note 0 (C-2) releases them all. To freeze in time with a clip, route a MIDI track to the effect (in Ableton: MIDI track → *MIDI To* → the audio track → *Spectro Blur*). |
+| **MIDI** | Any note-on takes a snapshot, and note 0 (C-2) releases them all. To freeze in time with a clip, route a MIDI track to the effect (in Ableton: MIDI track → *MIDI To* → the audio track → *Spectromorph*). |
 | **Bypass** | Maps to the host's device on/off. It crossfades over 10 ms and keeps the effect running underneath, so re-enabling it doesn't start from a cold, empty tail. |
 | **Project state** | All parameters, plus the selected preset name and the spectrogram palette. |
 | **Channels** | Stereo in/out or mono in/out. On a stereo track, the **Input** control picks Stereo, L, R or Sum. |
 
 `./scripts/validate.sh` runs [clap-validator](https://github.com/free-audio/clap-validator), and also [pluginval](https://github.com/Tracktion/pluginval) when it is installed.
 - All 33 applicable clap-validator tests pass.
-- Four state tests fail because of the plugin framework (nih-plug), not Spectro Blur:
+- Four state tests fail because of the plugin framework (nih-plug), not Spectromorph:
   - It restores every saved value, but notifies the host asynchronously, after the validator has already compared.
   - It doesn't guard against random bytes passed as plugin state.
 - The script reports these four separately.
@@ -271,9 +275,9 @@ The menu lists 24 factory presets, all of them shown with audio under [Listen](#
 - **Saving**: **Save** stores the current sound as a new preset. If you've changed one of *your* presets, it overwrites that one; an amber dot next to the name marks unsaved changes.
 - **Managing**: the menu can also rename, delete (click twice to confirm), open the folder and rescan it.
 - **Files**: user presets are small JSON files keyed by parameter ID:
-  - macOS: `~/Library/Application Support/Spectro Blur/Presets`
-  - Windows: `%APPDATA%\Spectro Blur\Presets`
-  - Linux: `~/.config/spectro-blur/presets`
+  - macOS: `~/Library/Application Support/Spectromorph/Presets`
+  - Windows: `%APPDATA%\Spectromorph\Presets`
+  - Linux: `~/.config/spectromorph/presets`
 - **Effect order**: a preset also stores the image-effect order, which effects are off and which sit in the loop, as readable names (`"chain": {"order": ["glow", "pixelate", …], "off": [], "loop": []}`).
 - **Compatibility**: unknown IDs are ignored, missing ones use the default, and out-of-range values are clamped. Old presets keep loading as parameters are added.
 
@@ -383,7 +387,7 @@ cargo test --workspace --release                 # everything
 cargo test -p spectral-core --test no_alloc      # the allocation check (debug builds only)
 cargo bench -p spectral-core                     # chain benchmarks
 ./scripts/validate.sh                            # plugin validators
-cargo build -p spectro_blur --features assert_process_allocs # panic if process() allocates (debug)
+cargo build -p spectromorph --features assert_process_allocs # panic if process() allocates (debug)
 ```
 
 **What the tests cover:**
@@ -413,8 +417,10 @@ cargo build -p spectro_blur --features assert_process_allocs # panic if process(
 **Regenerating the media in this README:**
 
 ```sh
-cargo run --release -p spectro_blur_demos            # docs/media/*.mp3 + *.png (needs lame or ffmpeg)
-cargo run --release -p spectro_blur_live -- --demo guitar --preset Cathedral --palette Magma \
+./scripts/build-icon.sh                              # assets/icon/*.png + Spectromorph.icns from the SVG (needs Chrome)
+./scripts/build-manual.sh                            # docs/Spectromorph-Manual.pdf from docs/manual/manual.html (needs Chrome)
+cargo run --release -p spectromorph_demos            # docs/media/*.mp3 + *.png (needs lame or ffmpeg)
+cargo run --release -p spectromorph_live -- --demo guitar --preset Cathedral --palette Magma \
     --snap 1.6,2.8 --mute-first --screenshot docs/media/screenshot-main.png --after 6.5
 ```
 
@@ -440,7 +446,9 @@ crates/
     src/ui/            egui interface: layout, draggable effect chain, knobs, spectrogram view, preset bar, theme
   live/            standalone app: cpal I/O with an elastic buffer, device and channel pickers, demo mode
   demos/           renders the README's sound samples and spectrograms
-scripts/           install-macos.sh, validate.sh
+assets/icon/       the app icon: SVG master, PNGs and .icns (scripts/build-icon.sh)
+docs/manual/       the owner's manual source (HTML, printed to docs/Spectromorph-Manual.pdf)
+scripts/           install-macos.sh, validate.sh, build-manual.sh, build-icon.sh
 xtask/             nih-plug bundler (cargo xtask bundle …)
 ```
 

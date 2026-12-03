@@ -1,17 +1,17 @@
 //! Renders the README's sound samples and spectrogram images.
 //!
 //! ```text
-//! cargo run --release -p spectro_blur_demos -- [OUT_DIR]     # default: docs/media
+//! cargo run --release -p spectromorph_demos -- [OUT_DIR]     # default: docs/media
 //! ```
 //!
-//! Every sample is one of the synthesized demo sources (`spectro_blur::demo`)
+//! Every sample is one of the synthesized demo sources (`spectromorph::demo`)
 //! played through the real engine with a factory preset, exactly as the plugin
 //! would process it. Needs `lame` (or `ffmpeg`) on PATH for the MP3s; without either it writes WAVs.
 
 use realfft::RealFftPlanner;
-use spectro_blur::presets::{factory, Preset};
-use spectro_blur::ui::Palette;
-use spectro_blur::{demo, Engine, Triggers};
+use spectromorph::presets::{factory, Preset};
+use spectromorph::ui::Palette;
+use spectromorph::{demo, Engine, Triggers};
 use std::f32::consts::PI;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -177,7 +177,7 @@ fn check_coverage(presets: &[Preset]) {
 fn main() {
     let out: PathBuf = std::env::args().nth(1).map(PathBuf::from).unwrap_or_else(|| "docs/media".into());
     std::fs::create_dir_all(&out).expect("create output dir");
-    let tmp = std::env::temp_dir().join("spectro-blur-demos");
+    let tmp = std::env::temp_dir().join("spectromorph-demos");
     std::fs::create_dir_all(&tmp).unwrap();
     let presets = factory();
     check_coverage(&presets);
