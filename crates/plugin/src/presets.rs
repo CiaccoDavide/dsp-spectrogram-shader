@@ -75,9 +75,17 @@ impl ChainJson {
 }
 
 impl Preset {
-    /// Every parameter at its default (the "Init" sound).
+    /// Every parameter at its default (the "Init" sound): a hall-like tail with FFT
+    /// 4096 for pitch accuracy, Sum blend so held notes (not clicks) build the tail,
+    /// and the pre-delay at its default, long enough for the classic window.
     pub fn init(name: &str) -> Self {
-        Self { name: name.into(), values: SPECS.iter().map(|s| s.default).collect(), blend_sum: false, fft_index: 1, chain: ChainOrder::default() }
+        Self { name: name.into(), values: SPECS.iter().map(|s| s.default).collect(), blend_sum: true, fft_index: 3, chain: ChainOrder::default() }
+    }
+
+    /// The crisp, low-latency base most factory sounds are built on: FFT 1024, Max blend
+    /// and 3 ms pre-delay, so the image effects follow every hit closely.
+    pub(crate) fn tight(name: &str) -> Self {
+        Self { blend_sum: false, ..Self::init(name) }.fft(1024).with(P::PreDelay, 3.0)
     }
 
     pub(crate) fn with(mut self, p: P, v: f32) -> Self {
@@ -187,33 +195,33 @@ pub fn factory() -> Vec<Preset> {
     use P::*;
     vec![
         Preset::init("Init"),
-        Preset::init("Small Room").with(Decay, 0.8).with(Damping, 0.55).with(Mix, 0.35).with(PreDelay, 3.0),
-        Preset::init("Plate Tail").with(Decay, 2.5).with(Damping, 0.2).with(Mix, 0.4).with(PreDelay, 12.0),
+        Preset::tight("Small Room").with(Decay, 0.8).with(Damping, 0.55).with(Mix, 0.35).with(PreDelay, 3.0),
+        Preset::tight("Plate Tail").with(Decay, 2.5).with(Damping, 0.2).with(Mix, 0.4).with(PreDelay, 12.0),
         // notes ring on at their pitch, slowly chorused, and fade over the decay
-        Preset::init("Guitar Hall").with(Decay, 3.5).with(Damping, 0.45).with(Diffusion, 0.35).with(Mix, 0.35).with(PreDelay, 20.0),
-        Preset::init("Cathedral")
+        Preset::init("Guitar Hall").with(Decay, 3.5).with(Damping, 0.45).with(Mix, 0.35),
+        Preset::tight("Cathedral")
             .with(Decay, 12.0)
             .with(Damping, 0.45)
             .with(Smear, 0.3)
             .with(Mix, 0.55)
             .with(PreDelay, 45.0)
             .fft(2048),
-        Preset::init("Endless Pad")
+        Preset::tight("Endless Pad")
             .with(Decay, 30.0)
             .with(Damping, 0.25)
             .with(Smear, 0.65)
             .with(Mix, 0.7)
             .with(PreDelay, 80.0)
             .fft(4096),
-        Preset::init("Tape Slap").with(Decay, 0.35).with(Damping, 0.65).with(Mix, 0.45).with(PreDelay, 120.0),
-        Preset::init("Tight Halo")
+        Preset::tight("Tape Slap").with(Decay, 0.35).with(Damping, 0.65).with(Mix, 0.45).with(PreDelay, 120.0),
+        Preset::tight("Tight Halo")
             .with(Decay, 1.5)
             .with(Glow, 0.35)
             .with(GlowThreshold, -36.0)
             .with(Mix, 0.4)
             .with(PreDelay, 1.5)
             .fft(2048),
-        Preset::init("Shimmer Heaven")
+        Preset::tight("Shimmer Heaven")
             .with(Decay, 8.0)
             .with(Damping, 0.15)
             .with(Shimmer, 0.55)
@@ -221,23 +229,23 @@ pub fn factory() -> Vec<Preset> {
             .with(Mix, 0.5)
             .with(PreDelay, 30.0)
             .fft(2048),
-        Preset::init("Rising Smoke").with(Decay, 6.0).with(Glide, 5.0).with(Smear, 0.3).with(Mix, 0.5),
-        Preset::init("Falling Ghosts").with(Decay, 6.0).with(Glide, -8.0).with(Diffusion, 0.6).with(Mix, 0.5),
-        Preset::init("Bloom")
+        Preset::tight("Rising Smoke").with(Decay, 6.0).with(Glide, 5.0).with(Smear, 0.3).with(Mix, 0.5),
+        Preset::tight("Falling Ghosts").with(Decay, 6.0).with(Glide, -8.0).with(Diffusion, 0.6).with(Mix, 0.5),
+        Preset::tight("Bloom")
             .with(Decay, 4.0)
             .with(Glow, 0.75)
             .with(GlowThreshold, -42.0)
             .with(GlowSize, 0.6)
             .with(Mix, 0.5)
             .sum(),
-        Preset::init("Crystal Edges")
+        Preset::tight("Crystal Edges")
             .with(Decay, 2.0)
             .with(Edges, 0.7)
             .with(Sharpen, 0.6)
             .with(Contrast, 0.4)
             .with(Mix, 0.5),
         // glow before the pixels, so the bloom is quantized too
-        Preset::init("8-bit Ghost")
+        Preset::tight("8-bit Ghost")
             .with(Decay, 2.0)
             .with(Glow, 0.4)
             .with(GlowThreshold, -40.0)
@@ -246,15 +254,15 @@ pub fn factory() -> Vec<Preset> {
             .with(Posterize, 0.6)
             .with(Mix, 0.6)
             .order(&["glow", "pixelate", "posterize", "edges", "shape", "geometry"]),
-        Preset::init("Mirror World").with(Decay, 4.0).with(Mirror, 0.6).with(MirrorHz, 1200.0).with(Mix, 0.5),
-        Preset::init("Seasick")
+        Preset::tight("Mirror World").with(Decay, 4.0).with(Mirror, 0.6).with(MirrorHz, 1200.0).with(Mix, 0.5),
+        Preset::tight("Seasick")
             .with(Decay, 5.0)
             .with(Wobble, 0.6)
             .with(WobbleHz, 0.3)
             .with(Warp, 0.2)
             .with(Mix, 0.55),
         // experimental: pixels inside the loop, so every repeat of the tail is re-quantized
-        Preset::init("Crystallizing Tail")
+        Preset::tight("Crystallizing Tail")
             .with(Decay, 6.0)
             .with(Damping, 0.2)
             .with(Diffusion, 0.4)
@@ -265,7 +273,7 @@ pub fn factory() -> Vec<Preset> {
             .fft(2048)
             .in_loop(&["pixelate", "posterize"]),
         // experimental: warp inside the loop, so each repeat is stretched again (fans out from 1 kHz)
-        Preset::init("Escher Stairs")
+        Preset::tight("Escher Stairs")
             .with(Decay, 2.5)
             .with(Damping, 0.3)
             .with(Diffusion, 0.3)
@@ -275,7 +283,7 @@ pub fn factory() -> Vec<Preset> {
             .in_loop(&["geometry"]),
         // ---- the chain, reordered ----
         // edges first, then a wide glow: only the attacks light up, like neon tubes
-        Preset::init("Neon Outline")
+        Preset::tight("Neon Outline")
             .with(Decay, 1.8)
             .with(Edges, 0.75)
             .with(Glow, 0.7)
@@ -284,7 +292,7 @@ pub fn factory() -> Vec<Preset> {
             .with(Mix, 0.5)
             .order(&["edges", "glow", "shape", "pixelate", "posterize", "geometry"]),
         // mirror first, then pixelate: the flipped spectrum shatters into blocks
-        Preset::init("Shattered Mirror")
+        Preset::tight("Shattered Mirror")
             .with(Decay, 3.0)
             .with(Mirror, 0.7)
             .with(MirrorHz, 900.0)
@@ -293,7 +301,7 @@ pub fn factory() -> Vec<Preset> {
             .with(Mix, 0.5)
             .order(&["geometry", "pixelate", "edges", "shape", "posterize", "glow"]),
         // glow, then contrast: the halo is pulled back into hard, bright points
-        Preset::init("Lens Flare")
+        Preset::tight("Lens Flare")
             .with(Decay, 4.0)
             .with(Damping, 0.2)
             .with(Glow, 0.8)
@@ -306,7 +314,7 @@ pub fn factory() -> Vec<Preset> {
             .order(&["glow", "shape", "edges", "pixelate", "posterize", "geometry"]),
         // ---- Loop FX (experimental) ----
         // mirror on every repeat: the tail keeps folding around 1.5 kHz, filling in mirror-image partials
-        Preset::init("Hall of Mirrors")
+        Preset::tight("Hall of Mirrors")
             .with(Decay, 6.0)
             .with(Damping, 0.2)
             .with(Diffusion, 0.3)
@@ -316,7 +324,7 @@ pub fn factory() -> Vec<Preset> {
             .fft(2048)
             .in_loop(&["geometry"]),
         // glow on every repeat: partials keep blooming into their neighbours, a breathy choir
-        Preset::init("Halo Choir")
+        Preset::tight("Halo Choir")
             .with(Decay, 9.0)
             .with(Damping, 0.3)
             .with(Shimmer, 0.2)
@@ -327,7 +335,7 @@ pub fn factory() -> Vec<Preset> {
             .fft(2048)
             .in_loop(&["glow"]),
         // wobble on every repeat: the tail drifts further each time, like bells under water
-        Preset::init("Underwater Bells")
+        Preset::tight("Underwater Bells")
             .with(Decay, 5.0)
             .with(Damping, 0.35)
             .with(Diffusion, 0.25)
@@ -340,7 +348,7 @@ pub fn factory() -> Vec<Preset> {
             .in_loop(&["geometry"]),
         // ---- image effects II ----
         // each band of the tail arrives at its own random time, re-rolled twice a second
-        Preset::init("Scattered Echoes")
+        Preset::tight("Scattered Echoes")
             .with(Decay, 1.2)
             .with(Damping, 0.3)
             .with(DispTime, 350.0)
@@ -349,7 +357,7 @@ pub fn factory() -> Vec<Preset> {
             .with(Mix, 0.5)
             .add(&["displace"]),
         // the highs arrive later than the lows: every hit becomes a rising sweep
-        Preset::init("Spectral Chirp")
+        Preset::tight("Spectral Chirp")
             .with(Decay, 0.8)
             .with(DispTime, 400.0)
             .with(DispBands, 16.0)
@@ -357,7 +365,7 @@ pub fn factory() -> Vec<Preset> {
             .with(Mix, 0.55)
             .add(&["displace"]),
         // the loudest partials fold back down, the middle levels light up: a hollow, inside-out tail
-        Preset::init("Wavefolder")
+        Preset::tight("Wavefolder")
             .with(Decay, 3.0)
             .with(Damping, 0.3)
             .with(Fold, 2.0)
@@ -365,7 +373,7 @@ pub fn factory() -> Vec<Preset> {
             .with(Mix, 0.5)
             .add(&["fold"]),
         // hard saw wraps, then glow: the levels loop into bright contour rings
-        Preset::init("Neon Rings")
+        Preset::tight("Neon Rings")
             .with(Decay, 3.5)
             .with(Fold, 3.0)
             .with(FoldShape, 1.0)
@@ -375,7 +383,7 @@ pub fn factory() -> Vec<Preset> {
             .with(Mix, 0.5)
             .order(&["edges", "shape", "pixelate", "posterize", "geometry", "fold", "glow"]),
         // 1-bit error diffusion: the tail breaks into sparkling points
-        Preset::init("Glitter")
+        Preset::tight("Glitter")
             .with(Decay, 1.0)
             .with(Damping, 0.2)
             .with(Dither, 1.0)
@@ -383,7 +391,7 @@ pub fn factory() -> Vec<Preset> {
             .with(Mix, 0.5)
             .add(&["dither"]),
         // stripes that scroll up the spectrum forever over a long tail
-        Preset::init("Barber Pole")
+        Preset::tight("Barber Pole")
             .with(Decay, 10.0)
             .with(Damping, 0.25)
             .with(Scan, 1.0)
@@ -394,7 +402,7 @@ pub fn factory() -> Vec<Preset> {
             .fft(2048)
             .add(&["scanlines"]),
         // experimental: dither on every repeat, so the tail dissolves into sparks as it fades
-        Preset::init("Dissolve")
+        Preset::tight("Dissolve")
             .with(Decay, 6.0)
             .with(Damping, 0.25)
             .with(Dither, 0.35)
@@ -402,7 +410,48 @@ pub fn factory() -> Vec<Preset> {
             .with(Mix, 0.55)
             .fft(2048)
             .in_loop(&["dither"]),
-        Preset::init("Frozen Drone")
+        // octave stops: every note doubled one and two octaves up, quieter each time
+        Preset::tight("Octave Organ")
+            .with(Decay, 2.5)
+            .with(Damping, 0.3)
+            .with(StackCopies, 2.0)
+            .with(StackInterval, 12.0)
+            .with(StackFalloff, -7.0)
+            .with(StackDetune, 6.0)
+            .with(Mix, 0.5)
+            .fft(2048)
+            .add(&["stack"]),
+        // a beat-repeat that climbs: each 1/16-ish slice comes back a fourth higher, gated short
+        Preset::tight("Glitch Repeat")
+            .with(Decay, 0.3)
+            .with(StutLen, 110.0)
+            .with(StutRepeats, 3.0)
+            .with(StutStep, 5.0)
+            .with(StutGate, 0.6)
+            .with(Mix, 0.6)
+            .add(&["stutter"]),
+        // only the eight strongest partials ring on: any sound becomes a glassy sine chord
+        Preset::init("Pure Partials")
+            .with(Decay, 6.0)
+            .with(Damping, 0.2)
+            .with(PartCount, 8.0)
+            .with(PartBalance, 1.0)
+            .with(PartSmooth, 0.6)
+            .with(Mix, 0.5)
+            .add(&["partials"]),
+        // one octave of the sound tiled across the spectrum, mirrored, with a bloom on top
+        Preset::tight("Kaleido Bells")
+            .with(Decay, 4.0)
+            .with(Damping, 0.35)
+            .with(KalMix, 0.85)
+            .with(KalCenter, 700.0)
+            .with(KalWidth, 0.75)
+            .with(Glow, 0.4)
+            .with(GlowThreshold, -45.0)
+            .with(Mix, 0.5)
+            .fft(2048)
+            .order(&["edges", "shape", "pixelate", "posterize", "geometry", "kaleidoscope", "glow"]),
+        Preset::tight("Frozen Drone")
             .with(Decay, 5.0)
             .with(Diffusion, 0.3)
             .with(SnapMax, 6.0)
@@ -411,7 +460,7 @@ pub fn factory() -> Vec<Preset> {
             .with(Mix, 0.6)
             .fft(4096),
         // the granular spider: soft copies of each hit, a beat apart
-        Preset::init("Spider Echoes")
+        Preset::tight("Spider Echoes")
             .with(Decay, 1.2)
             .with(Damping, 0.35)
             .with(GrOn, 1.0)
@@ -432,7 +481,7 @@ pub fn factory() -> Vec<Preset> {
             .with(GrBlurF, 0.3)
             .with(Mix, 0.5),
         // fragments pasted as is, at random sizes and distances: stutters and cut-ups
-        Preset::init("Glitch Spider")
+        Preset::tight("Glitch Spider")
             .with(Decay, 0.5)
             .with(Damping, 0.3)
             .with(GrOn, 1.0)
@@ -454,7 +503,7 @@ pub fn factory() -> Vec<Preset> {
             .with(GrOffsetMax, 7.0)
             .with(Mix, 0.6),
         // each copy a fourth higher than the last, and the copies are copied again
-        Preset::init("Rising Swarm")
+        Preset::tight("Rising Swarm")
             .with(Decay, 2.5)
             .with(Damping, 0.3)
             .with(GrOn, 1.0)
@@ -479,7 +528,7 @@ pub fn factory() -> Vec<Preset> {
             .with(Mix, 0.55)
             .fft(2048),
         // Auto Freeze: bands of the guitar caught mid-note and left hanging
-        Preset::init("Frozen Web")
+        Preset::tight("Frozen Web")
             .with(Decay, 2.0)
             .with(Damping, 0.3)
             .with(Diffusion, 0.9)
@@ -498,7 +547,7 @@ pub fn factory() -> Vec<Preset> {
             .with(Mix, 0.55)
             .fft(4096),
         // held bands tuned onto C major pentatonic: the synth turns into a chord pad
-        Preset::init("Crystal Choir")
+        Preset::tight("Crystal Choir")
             .with(Decay, 3.0)
             .with(Damping, 0.4)
             .with(Diffusion, 0.1)
@@ -520,7 +569,7 @@ pub fn factory() -> Vec<Preset> {
             .with(Mix, 0.6)
             .fft(4096),
         // copies of each hit climbing A minor, tuned onto its notes
-        Preset::init("Scale Runner")
+        Preset::tight("Scale Runner")
             .with(Decay, 0.8)
             .with(Damping, 0.3)
             .with(GrOn, 1.0)
@@ -546,6 +595,261 @@ pub fn factory() -> Vec<Preset> {
             .with(ScScale, 2.0)
             .with(Mix, 0.55)
             .fft(2048),
+        // Granular with Reach: blurred fragments of the last few seconds drift back under the playing
+        Preset::tight("Memory Lane")
+            .with(Decay, 1.5)
+            .with(Damping, 0.4)
+            .with(GrOn, 1.0)
+            .with(GrLevel, 0.6)
+            .with(GrRate, 1.0)
+            .with(GrRoam, 0.7)
+            .with(GrArmsMin, 2.0)
+            .with(GrArmsMax, 3.0)
+            .with(GrWidthMin, 150.0)
+            .with(GrWidthMax, 300.0)
+            .with(GrHeightMin, 8.0)
+            .with(GrHeightMax, 14.0)
+            .with(GrRepeatsMin, 2.0)
+            .with(GrRepeatsMax, 3.0)
+            .with(GrDistMin, 200.0)
+            .with(GrDistMax, 400.0)
+            .with(GrReachMin, 1000.0)
+            .with(GrReachMax, 3000.0)
+            .with(GrBlurT, 0.5)
+            .with(GrBlurF, 0.2)
+            .with(Mix, 0.55)
+            .fft(2048),
+        // earlier phrases cut back in over the present, in place of what is playing
+        Preset::tight("Déjà Vu")
+            .with(Decay, 0.6)
+            .with(Damping, 0.3)
+            .with(GrOn, 1.0)
+            .with(GrLevel, 0.85)
+            .with(GrRate, 0.7)
+            .with(GrRoam, 0.3)
+            .with(GrBlend, 0.0)
+            .with(GrArmsMin, 1.0)
+            .with(GrArmsMax, 1.0)
+            .with(GrWidthMin, 300.0)
+            .with(GrWidthMax, 500.0)
+            .with(GrHeightMin, 18.0)
+            .with(GrHeightMax, 24.0)
+            .with(GrRepeatsMin, 2.0)
+            .with(GrRepeatsMax, 2.0)
+            .with(GrDistMin, 500.0)
+            .with(GrDistMax, 500.0)
+            .with(GrReachMin, 2000.0)
+            .with(GrReachMax, 4000.0)
+            .with(Mix, 0.6)
+            .fft(2048),
+        // every hit climbs in octave echoes
+        Preset::tight("Octave Ladder")
+            .with(Decay, 0.5)
+            .with(Damping, 0.3)
+            .with(GrOn, 1.0)
+            .with(GrLevel, 0.9)
+            .with(GrRate, 4.0)
+            .with(GrRoam, 0.5)
+            .with(GrArmsMin, 1.0)
+            .with(GrArmsMax, 3.0)
+            .with(GrWidthMin, 100.0)
+            .with(GrWidthMax, 150.0)
+            .with(GrHeightMin, 10.0)
+            .with(GrHeightMax, 14.0)
+            .with(GrRepeatsMin, 3.0)
+            .with(GrRepeatsMax, 3.0)
+            .with(GrDistMin, 125.0)
+            .with(GrDistMax, 125.0)
+            .with(GrOffsetMin, 12.0)
+            .with(GrOffsetMax, 12.0)
+            .with(GrSnap, 1.0)
+            .with(Mix, 0.55)
+            .fft(2048),
+        // copies sprinkle downward, a minor third at a time
+        Preset::tight("Falling Leaves")
+            .with(Decay, 2.0)
+            .with(Damping, 0.5)
+            .with(GrOn, 1.0)
+            .with(GrLevel, 0.65)
+            .with(GrRate, 1.5)
+            .with(GrRoam, 0.8)
+            .with(GrArmsMin, 2.0)
+            .with(GrArmsMax, 4.0)
+            .with(GrWidthMin, 50.0)
+            .with(GrWidthMax, 100.0)
+            .with(GrHeightMin, 4.0)
+            .with(GrHeightMax, 8.0)
+            .with(GrRepeatsMin, 5.0)
+            .with(GrRepeatsMax, 6.0)
+            .with(GrDistMin, 110.0)
+            .with(GrDistMax, 160.0)
+            .with(GrOffsetMin, -3.0)
+            .with(GrOffsetMax, -3.0)
+            .with(GrBlurT, 0.3)
+            .with(GrBlurF, 0.3)
+            .with(Mix, 0.55)
+            .fft(2048),
+        // many tiny fragments scattered in pitch and time: a granular cloud
+        Preset::tight("Grain Cloud")
+            .with(Decay, 3.0)
+            .with(Damping, 0.4)
+            .with(Diffusion, 0.4)
+            .with(GrOn, 1.0)
+            .with(GrLevel, 0.6)
+            .with(GrRate, 8.0)
+            .with(GrRoam, 1.0)
+            .with(GrArmsMin, 6.0)
+            .with(GrArmsMax, 8.0)
+            .with(GrWidthMin, 20.0)
+            .with(GrWidthMax, 40.0)
+            .with(GrHeightMin, 3.0)
+            .with(GrHeightMax, 8.0)
+            .with(GrRepeatsMin, 2.0)
+            .with(GrRepeatsMax, 4.0)
+            .with(GrDistMin, 40.0)
+            .with(GrDistMax, 300.0)
+            .with(GrOffsetMin, -12.0)
+            .with(GrOffsetMax, 12.0)
+            .with(GrReachMin, 0.0)
+            .with(GrReachMax, 1500.0)
+            .with(GrBlurT, 0.4)
+            .with(GrBlurF, 0.4)
+            .with(Mix, 0.6)
+            .fft(2048),
+        // short slices fired back in rapid bursts, over what is playing
+        Preset::tight("Stutter Gun")
+            .with(Decay, 0.3)
+            .with(Damping, 0.2)
+            .with(GrOn, 1.0)
+            .with(GrLevel, 0.9)
+            .with(GrRate, 0.8)
+            .with(GrRoam, 0.2)
+            .with(GrBlend, 0.0)
+            .with(GrArmsMin, 1.0)
+            .with(GrArmsMax, 1.0)
+            .with(GrWidthMin, 50.0)
+            .with(GrWidthMax, 80.0)
+            .with(GrHeightMin, 24.0)
+            .with(GrHeightMax, 24.0)
+            .with(GrRepeatsMin, 8.0)
+            .with(GrRepeatsMax, 8.0)
+            .with(GrDistMin, 60.0)
+            .with(GrDistMax, 60.0)
+            .with(Mix, 0.65)
+            .fft(1024),
+        // Auto Freeze: every note keeps ringing, slowly piling into a pad
+        Preset::tight("Endless Sustain")
+            .with(Decay, 2.0)
+            .with(Damping, 0.4)
+            .with(Diffusion, 0.3)
+            .with(FzOn, 1.0)
+            .with(FzLevel, 0.7)
+            .with(FzRate, 0.5)
+            .with(FzRoam, 0.5)
+            .with(FzArmsMin, 2.0)
+            .with(FzArmsMax, 3.0)
+            .with(FzWidthMin, 200.0)
+            .with(FzWidthMax, 300.0)
+            .with(FzHeightMin, 12.0)
+            .with(FzHeightMax, 18.0)
+            .with(FzDecay, 20.0)
+            .with(FzBlurF, 0.4)
+            .with(Mix, 0.55)
+            .fft(4096),
+        // thin slivers held for a moment and let go: twinkling partials
+        Preset::tight("Glass Shards")
+            .with(Decay, 1.0)
+            .with(Damping, 0.2)
+            .with(FzOn, 1.0)
+            .with(FzLevel, 0.8)
+            .with(FzRate, 3.0)
+            .with(FzRoam, 0.9)
+            .with(FzArmsMin, 4.0)
+            .with(FzArmsMax, 6.0)
+            .with(FzWidthMin, 60.0)
+            .with(FzWidthMax, 100.0)
+            .with(FzHeightMin, 1.0)
+            .with(FzHeightMax, 2.0)
+            .with(FzDecay, 2.0)
+            .with(Mix, 0.55)
+            .fft(4096),
+        // a slow, quiet drone of held bands under the dry sound
+        Preset::tight("Ghost Drone")
+            .with(Decay, 4.0)
+            .with(Damping, 0.6)
+            .with(Diffusion, 0.5)
+            .with(FzOn, 1.0)
+            .with(FzLevel, 0.45)
+            .with(FzRate, 0.25)
+            .with(FzRoam, 0.3)
+            .with(FzArmsMin, 2.0)
+            .with(FzArmsMax, 2.0)
+            .with(FzWidthMin, 300.0)
+            .with(FzWidthMax, 500.0)
+            .with(FzHeightMin, 18.0)
+            .with(FzHeightMax, 24.0)
+            .with(FzDecay, 30.0)
+            .with(FzBlurF, 0.6)
+            .with(Mix, 0.5)
+            .fft(4096),
+        // stepped holds four times a second, in place of the sound
+        Preset::tight("Sample & Hold")
+            .with(Decay, 0.3)
+            .with(Damping, 0.2)
+            .with(FzOn, 1.0)
+            .with(FzLevel, 0.9)
+            .with(FzRate, 3.0)
+            .with(FzRoam, 0.7)
+            .with(FzBlend, 0.0)
+            .with(FzArmsMin, 2.0)
+            .with(FzArmsMax, 3.0)
+            .with(FzWidthMin, 60.0)
+            .with(FzWidthMax, 120.0)
+            .with(FzHeightMin, 12.0)
+            .with(FzHeightMax, 24.0)
+            .with(FzDecay, 0.35)
+            .with(Mix, 0.7)
+            .fft(2048),
+        // held bands tuned onto A minor: a haze that stays in key
+        Preset::tight("Minor Haze")
+            .with(Decay, 3.0)
+            .with(Damping, 0.4)
+            .with(Diffusion, 0.3)
+            .with(FzOn, 1.0)
+            .with(FzLevel, 0.7)
+            .with(FzRate, 1.0)
+            .with(FzRoam, 0.6)
+            .with(FzArmsMin, 2.0)
+            .with(FzArmsMax, 4.0)
+            .with(FzWidthMin, 150.0)
+            .with(FzWidthMax, 250.0)
+            .with(FzHeightMin, 4.0)
+            .with(FzHeightMax, 8.0)
+            .with(FzDecay, 8.0)
+            .with(FzBlurF, 0.5)
+            .with(FzTune, 1.0)
+            .with(ScRoot, 9.0)
+            .with(ScScale, 2.0)
+            .with(Mix, 0.6)
+            .fft(4096),
+        // tiny grabs held for an instant, six times a second: glitchy frozen stutters
+        Preset::tight("Frozen Stutter")
+            .with(Decay, 0.3)
+            .with(Damping, 0.2)
+            .with(FzOn, 1.0)
+            .with(FzLevel, 1.0)
+            .with(FzRate, 6.0)
+            .with(FzRoam, 0.8)
+            .with(FzBlend, 0.0)
+            .with(FzArmsMin, 2.0)
+            .with(FzArmsMax, 3.0)
+            .with(FzWidthMin, 30.0)
+            .with(FzWidthMax, 60.0)
+            .with(FzHeightMin, 12.0)
+            .with(FzHeightMax, 24.0)
+            .with(FzDecay, 0.5)
+            .with(Mix, 0.65)
+            .fft(1024),
     ]
 }
 

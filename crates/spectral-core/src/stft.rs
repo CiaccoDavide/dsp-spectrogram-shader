@@ -40,6 +40,15 @@ impl WindowMode {
         }
     }
 
+    /// Where in the frame the windows put the sound, in samples: the middle for the
+    /// symmetric classic windows, the middle of the last `2m` samples for low-delay.
+    pub fn centre(self, n: usize) -> usize {
+        match self {
+            WindowMode::Classic => n / 2,
+            WindowMode::LowDelay { m } => n - m,
+        }
+    }
+
     pub fn hop(self, n: usize) -> usize {
         match self {
             WindowMode::Classic => n / OVERLAP,

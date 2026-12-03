@@ -16,6 +16,7 @@ pub mod kernel;
 pub mod kernels;
 pub mod order;
 pub mod post;
+pub mod row_history;
 pub mod scale;
 pub mod snapshot;
 pub mod spider;
@@ -25,7 +26,7 @@ pub use chain::{default_kernels, default_kernels_seeded, default_post, SpectralC
 pub use frame::SpectralFrame;
 pub use kernel::{BlendMode, FrameCtx, Kernel, KernelIo, PostKernel, SpiderBlend, SpiderParams, Uniforms};
 pub use spider::{HeldTrace, Spider, SpiderMode, SpiderTrace};
-pub use order::ChainOrder;
+pub use order::{ChainCell, ChainOrder};
 pub use stft::{mode_for, Stft, WindowMode, MIN_M};
 
 /// FFT sizes the plugin offers.

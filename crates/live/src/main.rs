@@ -261,7 +261,7 @@ impl ParamAccess for LiveAccess<'_> {
         self.0.chain()
     }
     fn set_chain(&self, c: spectral_core::ChainOrder) {
-        self.0.chain.store(c.pack(), Relaxed)
+        self.0.chain.store(c)
     }
 }
 

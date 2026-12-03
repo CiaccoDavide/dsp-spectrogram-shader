@@ -11,8 +11,7 @@
 
 use nih_plug::prelude::*;
 use nih_plug_egui::EguiState;
-use spectral_core::{BlendMode, ChainOrder, Uniforms};
-use std::sync::atomic::{AtomicU64, Ordering};
+use spectral_core::{BlendMode, ChainCell, ChainOrder, Uniforms};
 use std::sync::{Arc, Mutex};
 
 mod editor;
@@ -79,26 +78,21 @@ impl Default for UiPersist {
 
 /// The persisted UI state, plus a counter bumped whenever the host restores it,
 /// so an open editor knows to pick it up.
+#[derive(Default)]
 pub struct PersistCell {
     pub state: Mutex<UiPersist>,
     pub restored: std::sync::atomic::AtomicU32,
-    /// The image-effect order, packed ([`ChainOrder::pack`]), so the audio thread reads it lock-free.
-    pub chain: AtomicU64,
-}
-
-impl Default for PersistCell {
-    fn default() -> Self {
-        Self { state: Mutex::default(), restored: Default::default(), chain: AtomicU64::new(ChainOrder::default().pack()) }
-    }
+    /// The image-effect order, so the audio thread reads it lock-free.
+    pub chain: ChainCell,
 }
 
 impl PersistCell {
     pub fn chain(&self) -> ChainOrder {
-        ChainOrder::unpack(self.chain.load(Ordering::Relaxed))
+        self.chain.load()
     }
 
     pub fn set_chain(&self, c: ChainOrder) {
-        self.chain.store(c.pack(), Ordering::Relaxed);
+        self.chain.store(c);
     }
 }
 
@@ -156,8 +150,8 @@ impl Default for BlurParams {
         Self {
             editor_state: EguiState::from_size(EDITOR_SIZE.0, EDITOR_SIZE.1),
             floats: SPECS.iter().map(float_param).collect(),
-            blend: EnumParam::new("Blend", Blend::Max),
-            fft_size: EnumParam::new("FFT size", FftSize::S1024),
+            blend: EnumParam::new("Blend", Blend::Sum),
+            fft_size: EnumParam::new("FFT size", FftSize::S4096),
             input: EnumParam::new("Input", InputParam::Stereo),
             bypass: BoolParam::new("Bypass", false).make_bypass(),
             snapshot: BoolParam::new("Snapshot", false),

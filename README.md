@@ -56,6 +56,8 @@ Every factory preset is below. Each sample is a synthesized source (no third-par
 
 Regenerate all of them with `cargo run --release -p spectromorph_demos` (see [Development](#development)).
 
+**More samples:** the [sample gallery](docs/SAMPLES.md) plays every preset on three of six more instruments (piano, string pad, FM bells, bass line, a sung vowel line and a square-wave arpeggio): 165 more clips, regenerated with `--gallery`.
+
 ### The dry sources
 
 The three instruments every preset is played on, unprocessed.
@@ -115,7 +117,7 @@ The same effects in a different order sound different. These presets move cards 
 
 ### Image effects II
 
-Four more effects that treat the spectrogram as a greyscale image. They aren't in the default rack: these presets add them with the **+** slot.
+Eight more effects that treat the spectrogram as an image. They aren't in the default rack: these presets add them with the **+** slot.
 
 | Preset | Sound | Chain | Spectrogram | Listen |
 |---|---|---|---|---|
@@ -126,6 +128,10 @@ Four more effects that treat the spectrogram as a greyscale image. They aren't i
 | **Glitter** | 1-bit error diffusion breaks the tail into sparkling points | + Dither | <img src="docs/media/drums-glitter.png" width="420"> | [▶ drums-glitter.mp3](docs/media/drums-glitter.mp3) |
 | **Barber Pole** | Stripes scroll up the spectrum forever over a long tail | + Scanlines | <img src="docs/media/synth-barber-pole.png" width="420"> | [▶ synth-barber-pole.mp3](docs/media/synth-barber-pole.mp3) |
 | **Dissolve** | Dither on every repeat: the tail dissolves into sparks as it fades | ↺ + Dither | <img src="docs/media/guitar-dissolve.png" width="420"> | [▶ guitar-dissolve.mp3](docs/media/guitar-dissolve.mp3) |
+| **Octave Organ** | Every note doubled one and two octaves up, quieter each time, slightly detuned | + Stack | <img src="docs/media/synth-octave-organ.png" width="420"> | [▶ synth-octave-organ.mp3](docs/media/synth-octave-organ.mp3) |
+| **Glitch Repeat** | Each slice comes back three times, a fourth higher each time, gated short | + Stutter | <img src="docs/media/drums-glitch-repeat.png" width="420"> | [▶ drums-glitch-repeat.mp3](docs/media/drums-glitch-repeat.mp3) |
+| **Pure Partials** | Only the eight strongest partials ring on: a glassy sine chord | + Partials | <img src="docs/media/guitar-pure-partials.png" width="420"> | [▶ guitar-pure-partials.mp3](docs/media/guitar-pure-partials.mp3) |
+| **Kaleido Bells** | One octave of the sound tiled across the spectrum, mirrored, with a bloom | Kaleidoscope ▸ Glow | <img src="docs/media/synth-kaleido-bells.png" width="420"> | [▶ synth-kaleido-bells.mp3](docs/media/synth-kaleido-bells.mp3) |
 
 ### The spiders
 
@@ -139,6 +145,18 @@ The granular spider copies fragments of the wet image and places them later in t
 | **Scale Runner** | Copies of each hit climb A minor in steps snapped to the scale and tuned onto its notes | default + Granular | <img src="docs/media/drums-scale-runner.png" width="420"> | [▶ drums-scale-runner.mp3](docs/media/drums-scale-runner.mp3) |
 | **Frozen Web** | Auto Freeze catches bands of the guitar mid-note and leaves them hanging for seconds | default + Auto Freeze | <img src="docs/media/guitar-frozen-web.png" width="420"> | [▶ guitar-frozen-web.mp3](docs/media/guitar-frozen-web.mp3) |
 | **Crystal Choir** | Held bands tuned 100% onto C major pentatonic: the synth turns into a chord pad | default + Auto Freeze | <img src="docs/media/synth-crystal-choir.png" width="420"> | [▶ synth-crystal-choir.mp3](docs/media/synth-crystal-choir.mp3) |
+| **Memory Lane** | Blurred fragments of what was played one to three seconds ago drift back under the playing | default + Granular | <img src="docs/media/guitar-memory-lane.png" width="420"> | [▶ guitar-memory-lane.mp3](docs/media/guitar-memory-lane.mp3) |
+| **Déjà Vu** | One long fragment from two to four seconds ago cuts back in twice, in place of what is playing | default + Granular | <img src="docs/media/synth-deja-vu.png" width="420"> | [▶ synth-deja-vu.mp3](docs/media/synth-deja-vu.mp3) |
+| **Octave Ladder** | Each hit echoes three times, an octave higher each time | default + Granular | <img src="docs/media/drums-octave-ladder.png" width="420"> | [▶ drums-octave-ladder.mp3](docs/media/drums-octave-ladder.mp3) |
+| **Falling Leaves** | Small fragments fall a minor third at each of five or six softly blurred copies | default + Granular | <img src="docs/media/guitar-falling-leaves.png" width="420"> | [▶ guitar-falling-leaves.mp3](docs/media/guitar-falling-leaves.mp3) |
+| **Grain Cloud** | Six to eight tiny fragments eight times a second, scattered an octave either way and up to 1.5 s back: a granular cloud | default + Granular | <img src="docs/media/synth-grain-cloud.png" width="420"> | [▶ synth-grain-cloud.mp3](docs/media/synth-grain-cloud.mp3) |
+| **Stutter Gun** | A short slice fired back eight times, 60 ms apart, over what is playing | default + Granular | <img src="docs/media/guitar-stutter-gun.png" width="420"> | [▶ guitar-stutter-gun.mp3](docs/media/guitar-stutter-gun.mp3) |
+| **Endless Sustain** | Wide bands held for 20 s: every chord piles into a pad | default + Auto Freeze | <img src="docs/media/guitar-endless-sustain.png" width="420"> | [▶ guitar-endless-sustain.mp3](docs/media/guitar-endless-sustain.mp3) |
+| **Glass Shards** | Slivers one or two semitones tall, held for 2 s, three grabs a second: twinkling partials | default + Auto Freeze | <img src="docs/media/synth-glass-shards.png" width="420"> | [▶ synth-glass-shards.mp3](docs/media/synth-glass-shards.mp3) |
+| **Ghost Drone** | A slow, quiet bed of wide bands held for 30 s under the dry sound | default + Auto Freeze | <img src="docs/media/guitar-ghost-drone.png" width="420"> | [▶ guitar-ghost-drone.mp3](docs/media/guitar-ghost-drone.mp3) |
+| **Sample & Hold** | Bands held for a third of a second, three times a second, in place of the sound: stepped holds | default + Auto Freeze | <img src="docs/media/guitar-sample-and-hold.png" width="420"> | [▶ guitar-sample-and-hold.mp3](docs/media/guitar-sample-and-hold.mp3) |
+| **Minor Haze** | Held bands tuned onto A minor and left ringing for 8 s: a haze that stays in key | default + Auto Freeze | <img src="docs/media/synth-minor-haze.png" width="420"> | [▶ synth-minor-haze.mp3](docs/media/synth-minor-haze.mp3) |
+| **Frozen Stutter** | Tiny grabs held for an instant, six times a second, in place of the sound | default + Auto Freeze | <img src="docs/media/synth-frozen-stutter.png" width="420"> | [▶ synth-frozen-stutter.mp3](docs/media/synth-frozen-stutter.mp3) |
 
 ### Loop FX (experimental)
 
@@ -179,7 +197,7 @@ In the **Chain** column, *default* means Edges ▸ Shape ▸ Pixelate ▸ Poster
   - Smear, pitch glide and shimmer inside the feedback loop.
 - **Image effects as sound effects.**
   - Glow / bloom, sharpen and contrast, edge detection, pixelate in time and frequency, posterize, mirror, warp and wobble, applied after the loop like a post-processing pass.
-  - Four more to add from the rack's **+** slot: **Band displace** (a spectral delay per band), **Gradient fold** (levels loop N times, a spectral wavefolder), **Dither** (error diffusion) and **Scanlines** (scrolling stripes).
+  - Eight more to add from the rack's **+** slot: **Band displace** (a spectral delay per band), **Gradient fold** (levels loop N times, a spectral wavefolder), **Dither** (error diffusion) **Scanlines** (scrolling stripes), **Stack** (copies stacked at a pitch interval: a harmonizer), **Stutter** (a spectral beat-repeat), **Partials** (keep only the strongest partials, or only the noise) and **Kaleidoscope** (one band tiled up and down the spectrum).
   - **Your rack, your order**: add and remove effects, drag the cards to reorder them, and switch each one on or off.
   - **Loop FX** (experimental): drop an effect *inside* the feedback loop, so it acts again on every repeat of the tail.
 - **Two spiders.**
@@ -195,7 +213,7 @@ In the **Chain** column, *default* means Edges ▸ Shape ▸ Pixelate ▸ Poster
   - The wet path uses low-delay asymmetric STFT windows, down to 1.3 ms, with a gliding **Pre-delay** from 1 to 500 ms.
 - **Stereo or mono.** Use left, right, both, or a forced mono sum as the source. The output is always a wide stereo tail.
 - **Presets.**
-  - 37 factory sounds, including reordered chains, the added effects, both spiders and Loop FX; save, rename and delete your own.
+  - 53 factory sounds, including reordered chains, the added effects, both spiders and Loop FX; save, rename and delete your own.
   - Plain JSON files that are easy to share, and stay compatible as parameters are added.
 - **A plugin and a standalone app.**
   - VST3 and CLAP for Ableton Live, Bitwig, Reaper, Studio One, Cubase and more, with tail reporting, bypass, automation and MIDI-triggered freezes.
@@ -279,8 +297,8 @@ The install script moves any previous version into a dated backup folder first. 
 
 - **Header**:
   - the preset bar: ‹ › to step through presets, the menu to browse, **Save**
-  - **FFT** size: 512–4096 bins; larger means finer pitch and smoother tails
-  - **Blend** mode: *Max* keeps the louder of input and tail, like persistence of vision; *Sum* adds them, like light on film
+  - **FFT** size: 512–4096 bins; larger means finer pitch and smoother tails. The default, 4096 (about 12 Hz per bin), keeps the harmonics of a low guitar note apart
+  - **Blend** mode: *Sum* (the default) adds the input's energy, like light on film or sound in a room, so held notes build the tail and clicks barely touch it; *Max* keeps the louder of input and tail, like persistence of vision, so every peak is held
 - **Spectrogram**:
   - The wet output scrolls right to left at a constant 4.8 s per screen, with a frequency scale on the left.
   - Hover to read the frequency and level under the pointer.
@@ -318,6 +336,7 @@ The install script moves any previous version into a dated backup folder first. 
 - **Auto Freeze** draws in ice blue, its orb roaming the same corner. A solid box marks each area it averaged; each band it holds is a dotted box from where it was frozen to the right edge, dimming as it decays.
 - **Scales**: both modals have the same key (root and scale, shared) and a **Tune** amount per spider that moves grabbed partials onto the scale's notes. The granular spider also has **Snap offsets**, which rounds each repeat's offset to an interval of the scale (+5 st × 3 in C major lands at +5, +9, +14).
 - **The settings** open in a modal. Each fragment setting has a **Fixed / Rand** switch: Fixed shows one knob, Rand shows **Min** and **Max**, and each fragment draws its own value between them.
+- **What you see is what you hear.** The copies and holds are part of the wet signal that goes back to audio. Each fragment is stored on a grid of 4 rows per semitone; on playback a steady partial is redrawn as a sine's main lobe at its measured pitch (the same width in bins at any Offset), and the copy is phase-locked like the Time Blur tail. Tests re-analyse the output audio: a copied or held tone sounds within about 1.5 dB of how it is drawn, with over 95% of its energy at its pitch.
 
 <p align="center">
 <img src="docs/manual/fx/granular-modal.png" alt="The granular spider's settings: Level, Rate, Roam, Feedback, Blend, Blur, a Fixed or Random range for each fragment setting, and the scale" width="70%">
@@ -325,7 +344,7 @@ The install script moves any previous version into a dated backup folder first. 
 
 ### Presets
 
-The menu lists 37 factory presets, all of them shown with audio under [Listen](#listen). Your own presets are listed below them.
+The menu lists 53 factory presets, all of them shown with audio under [Listen](#listen). Your own presets are listed below them.
 
 - **Saving**: **Save** stores the current sound as a new preset. If you've changed one of *your* presets, it overwrites that one; an amber dot next to the name marks unsaved changes.
 - **Managing**: the menu can also rename, delete (click twice to confirm), open the folder and rescan it.
@@ -375,6 +394,21 @@ The menu lists 37 factory presets, all of them shown with audio under [Listen](#
 | | Lines | 1–24 /oct (6) | Stripe spacing |
 | | Width | 0–100% (50%) | Stripe width |
 | | Scroll | ±4 Hz (0) | Moves the stripes up (+) or down (−) the spectrum, endlessly |
+| **Stack** | Copies | 0–4 (0) | Copies of the spectrum stacked at the interval. 0 is off |
+| | Interval | ±24 st (+12) | Distance between copies; negative stacks them below |
+| | Falloff | −24 to 0 dB (−6) | Each copy this much quieter than the last |
+| | Detune | 0–50 ct (0) | Copies alternately sharp and flat: chorus |
+| **Stutter** | Length | 30–500 ms (125) | Slice length |
+| | Repeats | 0–8 (0) | Times each slice is replayed after it plays live. 0 is off |
+| | Pitch step | ±12 st (0) | Each repeat this much further up (or down) |
+| | Gate | 10–100% (100%) | How much of each repeat sounds |
+| **Partials** | Count | 0–64 (0) | How many of the loudest peaks count as partials. 0 is off |
+| | Balance | ±1 (+1) | +1 partials only, −1 noise only, 0 both |
+| | Smooth | 0–100% (30%) | Holds partials so the set doesn't flicker |
+| **Kaleidoscope** | Mix | 0–100% (0%) | How much of the tiled image replaces the sound. 0 is off |
+| | Center | 100 Hz–4 kHz (500 Hz) | Centre of the tiled band |
+| | Width | 0.25–2 oct (1 oct) | Width of the band and of every tile |
+| | Mirror | Off / On (On) | Flips every other tile |
 | **Granular** | ⏻ | Off / On (Off) | Switches the spider on. Off, the sound is untouched |
 | | Level | 0–100% (70%) | How loud the copies are |
 | | Rate | 0.25–8 Hz (1 Hz) | Grabs per second |
@@ -386,6 +420,7 @@ The menu lists 37 factory presets, all of them shown with audio under [Listen](#
 | | Height | 1–24 st (6 st) | Fragment height |
 | | Repeats | 1–8 (3) | Copies of each fragment |
 | | Distance | 20–2000 ms (250 ms) | Time between copies |
+| | Reach | 0–4000 ms (0) | How far back each fragment is taken from: 0 is what just played, up to 4 s ago. The copies still land Distance after the grab |
 | | Offset | ±24 st (0) | Pitch shift added at each repeat |
 | | Blur time, Blur freq | 0–100% (0%) | Soften each fragment before it is placed; 0 places it as is |
 | | Snap offsets | Off / On (Off) | Round each repeat's offset to an interval of the scale |
@@ -405,14 +440,14 @@ The menu lists 37 factory presets, all of them shown with audio under [Listen](#
 | | Scale | 12 scales (Major) | Chromatic, Major, Minor, Harmonic minor, Dorian, Phrygian, Lydian, Mixolydian, Major and Minor pentatonic, Blues, Whole tone |
 | **Output** | Mix | 0–100% (50%) | Dry/wet. 50% is both at full level |
 | | Output | −30–+12 dB (0) | Output gain |
-| | Pre-delay | 1–500 ms (3 ms) | Wet delay. Short values use low-delay windows; see [Latency](#latency) |
-| **Header** | FFT | 512 / 1024 / 2048 / 4096 | Frequency resolution versus time resolution |
-| | Blend | Max / Sum | How the input combines with the tail |
+| | Pre-delay | 1–500 ms (95 ms) | Wet delay. The default fits the classic window at FFT 4096; short values use low-delay windows; see [Latency](#latency) |
+| **Header** | FFT | 512 / 1024 / 2048 / 4096 (4096) | Frequency resolution versus time resolution |
+| | Blend | Max / Sum (Sum) | How the input combines with the tail |
 | **Input strip** | Input | Stereo / L / R / Sum | Which channels feed the effect |
 
-The spiders' Arms, Width, Height, Repeats, Distance and Offset are each a min/max pair (`gr_arms_min`, `gr_arms_max`, `fz_arms_min`, …): equal values are fixed, different ones draw a random value per fragment.
+The spiders' Arms, Width, Height, Repeats, Distance, Reach and Offset are each a min/max pair (`gr_arms_min`, `gr_arms_max`, `fz_arms_min`, …): equal values are fixed, different ones draw a random value per fragment.
 
-The first six image effects (Edges to Glow) make up the default rack and are listed in their default order; Displace, Fold, Dither and Scanlines are added with **+**. Drag the cards to change the order. The order is saved in presets and with the DAW project, but it isn't an automatable parameter.
+The first six image effects (Edges to Glow) make up the default rack and are listed in their default order; Displace, Fold, Dither, Scanlines, Stack, Stutter, Partials and Kaleidoscope are added with **+**. Drag the cards to change the order. The order is saved in presets and with the DAW project, but it isn't an automatable parameter.
 
 ## How it works
 
@@ -425,6 +460,7 @@ in ──┬──────────────────────�
 
 Image FX, default rack:  Edges ▶ Shape ▶ Pixelate ▶ Posterize ▶ Geometry ▶ Glow   (drag to reorder)
           add with +:    Displace · Fold · Dither · Scanlines
+                         Stack · Stutter · Partials · Kaleidoscope
 ```
 
 The order every column goes through:
@@ -437,7 +473,8 @@ The order every column goes through:
 **Kernels as shaders.** Each STFT hop produces one column of the image.
 - The kernels in [`crates/spectral-core/src/kernels`](crates/spectral-core/src/kernels) work like fragment shaders. Each one reads the input column and the *feedback texture* (the previous output column) and writes the next column.
 - The decay kernel multiplies each bin by `g = 10^(−3·hop / (RT60·fs))` every frame, the per-hop gain that makes a 60 dB fall take exactly RT60 seconds. It then blends the input in with *Max* or *Sum*.
-- Phase comes from a phase vocoder: each bin advances at its measured frequency. Diffusion up to 70% adds a slow random walk to that frequency (a few Hz, over about 0.25 s); above it white phase jitter fades in, up to ±π.
+- Phase comes from a phase vocoder with identity phase locking (Laroche & Dolson): each spectral peak advances at its measured frequency (an energy-weighted average over the last 30 ms, so the cut-off frames at a note's end don't detune it), and the bins of its main lobe turn by the same angle, so a partial stays one clean sine instead of beating against itself. Diffusion up to 70% adds a slow random walk to each partial's frequency (up to 10 cents, over about 0.25 s); above it white phase jitter fades in, up to ±π.
+- On a window-mode switch the stored phases are turned by the shift between the two windows' centres, so a locked tail lands where the new synthesis window plays it.
 
 **Image FX.** The effects in [`post/`](crates/spectral-core/src/post) run after the loop, like post-processing in a game renderer. They shape what you hear but don't feed back into the tail.
 - The rack is a [`ChainOrder`](crates/spectral-core/src/order.rs): a permutation of all ten effects whose first `len` entries are the rack, plus "off" and "in loop" bitmasks, packed into one `u64` so the UI hands it to the audio thread through an atomic. Effects outside the rack cost nothing; one that joins the rack starts with cleared state. Order matters: glow before pixelate quantizes the halo too, and pixelate before glow keeps it soft.
@@ -447,11 +484,14 @@ The order every column goes through:
 - **Band displace** records past columns on the fixed 5.33 ms reference grid (up to 1 s) and reads each band from its own delay, interpolating between columns. Each delayed bin accumulates its true phase advance, as in a phase vocoder, so delayed partials keep their pitch.
 - **Gradient fold** maps each bin's level, from Floor to the column's peak, to 0–1, multiplies it by N and folds it back with a triangle or wraps it with a saw: the "gradient doubling" of an image's levels. The output never rises above the input's peak.
 - **Dither** quantizes each column to a few levels below its peak with Floyd–Steinberg error diffusion: the error spreads to the next bin and to the next column, so partials sparkle in time as well as frequency. The result is scaled back to the column's power.
+- **Stack**, **Stutter** (pitched repeats) and **Kaleidoscope** move partials by peak shifting (Laroche & Dolson): each partial moves with its whole main lobe by a whole number of bins, its peak's phase advances at the new frequency and the lobe keeps its phase offsets, so copies keep the level and cleanness of the original. Unpitched Stutter repeats replay the stored frames as they were, a sample-exact copy of the slice.
+- **Partials** finds peaks as in phase locking, keeps the main lobes of the N loudest as the tonal part, and scales the tonal and the residual parts by the balance.
 - **Scanlines** is a gain mask of raised-cosine stripes on the log-frequency axis that can scroll, so it can only remove energy.
 
 **The granular spider.** A fixed stage at the end of the wet chain ([`spider.rs`](crates/spectral-core/src/spider.rs)).
-- It keeps the last 0.75 s of wet columns on the reference time grid, with each bin's true phase advance (the same history Band displace uses).
-- At each grab it draws the arms' settings, then captures one fragment per frame (so a grab never spikes the CPU) into a pool of 16, resampled onto a log-frequency grid of 48 rows per octave. Offset is then a true pitch shift: a row shift by `st × 4`, with each row's phase advance scaled by `2^(st/12)`.
+- It keeps the last 4.75 s of wet columns (0.75 s for Auto Freeze) on the reference time grid, already reduced to its own log-frequency grid of 48 rows per octave from 30 Hz: each row keeps its loudest bin (or the interpolation at its centre, when narrower than a bin) and that bin's true phase advance. A cell is 4 bytes, the level as a 16-bit log and the advance as a 16-bit offset from the row's centre frequency, so the 4 s that Reach can go back cost about 2 MB per spider whatever the FFT size ([`row_history.rs`](crates/spectral-core/src/row_history.rs)).
+- Reach reads that history further back: a fragment ends Reach before the grab, and its copies still land Distance after the grab. On the spectrogram its solid box sits that far back in the picture.
+- At each grab it draws the arms' settings, then captures one fragment per frame (so a grab never spikes the CPU) into a pool of 16, read row by row from that history. Offset is then a true pitch shift: a row shift by `st × 4`, with each row's phase advance scaled by `2^(st/12)`.
 - Blur is three box passes along time and frequency at capture; the fragment's coverage is the blurred rectangle, so Replace feathers its edges.
 - Each placement reads its fragment column by column and resynthesizes phase per bin like a phase vocoder, so copies keep their pitch. Bins no copy touches follow the frame's phase, so a copy that lands later starts in phase.
 - The bot glides toward the loudness centroid within an octave around it, with a random walk scaled by Roam.
@@ -490,7 +530,9 @@ The dry signal goes straight to the output. The wet signal's delay is the **Pre-
   - Moving the knob glides the delay like tape.
   - Crossing a window boundary ducks the wet signal for 10 ms, so it never clicks.
 
-The spectrogram header shows the resulting wet delay ("wet +3.0 ms"). The live app's footer adds up the device side as `dry ≈ in + buffer + out`.
+The default 95 ms is at least one window at FFT 4096 at 44.1 and 48 kHz, so a hall gets the classic windows and exact pitches; for a tight, low-latency sound use 3 ms at FFT 1024, as most factory presets do.
+
+The spectrogram header shows the resulting wet delay ("wet +95.0 ms"), and the output spectrogram waits for it: each column reaches the right edge when its sound comes out, so what you see is what you hear (the dry input strip stays immediate). The live app's footer adds up the device side as `dry ≈ in + buffer + out`.
 
 ## Performance
 
@@ -564,7 +606,7 @@ crates/
     src/post/          glow, contrast, edges, pixelate, posterize, warp
     src/order.rs       ChainOrder: the image-effect order, bypass and loop placement
     src/snapshot.rs    freeze snapshots
-    src/spider.rs      both spiders (copy and freeze modes); src/scale.rs, the scales; src/history.rs, the column history shared with Band displace
+    src/spider.rs      both spiders (copy and freeze modes); src/scale.rs, the scales; src/history.rs, the column history shared with Band displace; src/row_history.rs, the spiders' long history on their row grid
     src/delay.rs       gliding pad delay line
   plugin/          the VST3/CLAP plugin and everything shared with the live app
     src/engine.rs      dry/wet routing, input modes, bypass, tail, snapshot commands

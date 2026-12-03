@@ -105,6 +105,7 @@ fn spectrogram_card(ui: &mut egui::Ui, acc: &impl ParamAccess, gui: &mut Gui, re
     let right = rect.right() - CARD_PAD;
     let hero = Rect::from_min_max(pos2(left, top), pos2(right, split));
     let strip = Rect::from_min_max(pos2(left, split + 8.0), pos2(right, bottom));
+    gui.view.set_wet_delay(acc.triggers().wet_delay_ms());
     gui.view.paint_hero(ui, hero, left - 6.0);
     gui.view.paint_input(ui, strip);
     // how the input channels are used, right on the input image

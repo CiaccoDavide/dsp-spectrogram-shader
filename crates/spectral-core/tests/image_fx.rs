@@ -1,9 +1,9 @@
-//! The second set of image effects: Band displace, Gradient fold, Dither and
-//! Scanlines. They are off at their defaults, run only when in the rack, and are
-//! safe inside the feedback loop.
+//! The later image effects: Band displace, Gradient fold, Dither, Scanlines,
+//! Stack, Stutter, Partials and Kaleidoscope. They are off at their defaults, run
+//! only when in the rack, and are safe inside the feedback loop.
 mod common;
 use common::*;
-use spectral_core::order::{DISPLACE, DITHER, FOLD, SCANLINES};
+use spectral_core::order::{DISPLACE, DITHER, FOLD, KALEIDO, PARTIALS, SCANLINES, STACK, STUTTER};
 use spectral_core::{ChainOrder, SpectralProcessor, Uniforms};
 use std::f32::consts::TAU;
 
@@ -50,7 +50,7 @@ fn rms(x: &[f32]) -> f32 {
 fn every_new_effect_is_off_at_its_defaults() {
     let s = noise(0.5);
     let (reference, _) = run(&Uniforms::default(), &s);
-    for id in [DISPLACE, FOLD, DITHER, SCANLINES] {
+    for id in [DISPLACE, FOLD, DITHER, SCANLINES, STACK, STUTTER, PARTIALS, KALEIDO] {
         let (out, _) = run(&Uniforms { chain: with(id), ..Uniforms::default() }, &s);
         assert_eq!(out, reference, "unit {id} at its defaults must be the identity");
     }
@@ -60,7 +60,17 @@ fn every_new_effect_is_off_at_its_defaults() {
 fn effects_outside_the_rack_do_nothing() {
     let s = noise(0.4);
     let (reference, _) = run(&Uniforms::default(), &s);
-    let loud = Uniforms { disp_time: 400.0, fold: 4.0, dither: 1.0, scan: 1.0, ..Uniforms::default() };
+    let loud = Uniforms {
+        disp_time: 400.0,
+        fold: 4.0,
+        dither: 1.0,
+        scan: 1.0,
+        stack_copies: 3.0,
+        stut_repeats: 3.0,
+        part_count: 4.0,
+        kal_mix: 1.0,
+        ..Uniforms::default()
+    };
     let (out, _) = run(&loud, &s);
     assert_eq!(out, reference);
 }
@@ -152,11 +162,20 @@ fn the_new_effects_are_safe_in_the_loop() {
         dither: 0.8,
         scan: 0.6,
         scan_rate: 1.0,
+        stack_copies: 2.0,
+        stack_interval: 7.0,
+        stut_repeats: 2.0,
+        stut_step: 3.0,
+        part_count: 8.0,
+        part_balance: 0.5,
+        kal_mix: 0.5,
+        kal_center_hz: 800.0,
         ..Uniforms::default()
     };
-    let mut c = ChainOrder::with_rack(&[DISPLACE, FOLD, DITHER, SCANLINES]);
+    let all = [DISPLACE, FOLD, DITHER, SCANLINES, STACK, STUTTER, PARTIALS, KALEIDO];
+    let mut c = ChainOrder::with_rack(&all);
     let (plain, _) = run(&Uniforms { chain: c, ..fx }, &s);
-    for id in [DISPLACE, FOLD, DITHER, SCANLINES] {
+    for id in all {
         c.set_in_loop(id, true);
     }
     let (looped, _) = run(&Uniforms { chain: c, ..fx }, &s);
@@ -164,4 +183,131 @@ fn the_new_effects_are_safe_in_the_loop() {
     let (p, l) = (per_half_second_db(&plain), per_half_second_db(&looped));
     // the tail still decays at least as fast as RT60 allows (60 dB in 1.5 s → 20 dB per half second)
     assert!(l[2] - l[5] >= 50.0, "plain {p:?}, looped {l:?}");
+}
+
+/// Energy of `x` within ±3% of `hz`.
+fn band(x: &[f32], hz: f32) -> f32 {
+    let s = power_spectrum(x);
+    let bin = FS / x.len() as f32;
+    s.iter().enumerate().filter(|(k, _)| (*k as f32 * bin - hz).abs() <= hz * 0.03).map(|(_, v)| v).sum()
+}
+
+fn steady(x: &[f32]) -> &[f32] {
+    &x[(0.4 * FS) as usize..(0.9 * FS) as usize]
+}
+
+#[test]
+fn stack_copies_sound_at_their_interval_and_level() {
+    let s = sine(440.0, 1.0);
+    let u = Uniforms { chain: with(STACK), stack_copies: 2.0, stack_interval: 12.0, stack_falloff_db: -6.0, ..Uniforms::default() };
+    let (out, _) = run(&u, &s);
+    let x = steady(&out);
+    let (a, b, c) = (band(x, 440.0), band(x, 880.0), band(x, 1760.0));
+    let (d1, d2) = (10.0 * (b / a).log10(), 10.0 * (c / a).log10());
+    eprintln!("stack: copy 1 {d1:.2} dB, copy 2 {d2:.2} dB, clean {:.3}", share_at(x, FS, &[440.0, 880.0, 1760.0]));
+    assert!((d1 + 6.0).abs() < 1.5, "copy 1 at {d1} dB");
+    assert!((d2 + 12.0).abs() < 1.5, "copy 2 at {d2} dB");
+    assert!(share_at(x, FS, &[440.0, 880.0, 1760.0]) > 0.95);
+    // and an octave down
+    let down = Uniforms { stack_copies: 1.0, stack_interval: -12.0, stack_falloff_db: 0.0, ..u };
+    let (out, _) = run(&down, &sine(880.0, 1.0));
+    let x = steady(&out);
+    let d = 10.0 * (band(x, 440.0) / band(x, 880.0)).log10();
+    eprintln!("stack down: {d:.2} dB, clean {:.3}", share_at(x, FS, &[440.0, 880.0]));
+    assert!(d.abs() < 1.5, "the sub-octave copy at {d} dB");
+    assert!(share_at(x, FS, &[440.0, 880.0]) > 0.95);
+}
+
+/// Level in dB of each 5 ms window of `x`.
+fn env_db(x: &[f32]) -> Vec<f32> {
+    x.chunks(240).map(|c| db(rms(c))).collect()
+}
+
+#[test]
+fn stutter_repeats_a_slice() {
+    // a burst inside the first (live) slice of the cycle; nothing after it
+    let mut s = vec![0.0; (0.02 * FS) as usize];
+    s.extend(sine(1000.0, 0.05));
+    s.resize((1.0 * FS) as usize, 0.0);
+    let u = Uniforms { chain: with(STUTTER), rt60: 0.05, stut_len_ms: 125.0, stut_repeats: 3.0, ..Uniforms::default() };
+    let (out, _) = run(&u, &s);
+    let runs = sounding(&out);
+    let starts: Vec<f32> = runs.iter().map(|r| r.0 as f32 / FS).collect();
+    eprintln!("stutter runs at {:?}", runs.iter().map(|r| (r.0 as f32 / FS, r.1 as f32 / FS)).collect::<Vec<_>>());
+    assert_eq!(runs.len(), 4, "the burst and three repeats: {starts:?}");
+    for w in starts.windows(2) {
+        assert!((w[1] - w[0] - 0.125).abs() < 0.012, "repeats 125 ms apart: {starts:?}");
+    }
+    // pitched: the first repeat is an octave up
+    let up = Uniforms { stut_step: 12.0, ..u };
+    let (out, _) = run(&up, &s);
+    let r = sounding(&out);
+    assert!(r.len() >= 2, "{r:?}");
+    let first = &out[r[1].0..r[1].1];
+    let share = share_at(first, FS, &[2000.0]);
+    eprintln!("stutter +12: share at 2 kHz {share:.3}");
+    assert!(share > 0.8);
+}
+
+#[test]
+fn the_stutter_gate_silences_the_rest_of_each_repeat() {
+    let s = sine(700.0, 1.6);
+    let quiet = |gate: f32| {
+        let u = Uniforms { chain: with(STUTTER), rt60: 0.05, stut_len_ms: 200.0, stut_repeats: 1.0, stut_gate: gate, ..Uniforms::default() };
+        let (out, _) = run(&u, &s);
+        let e = env_db(&out[(0.4 * FS) as usize..(1.4 * FS) as usize]);
+        let top = e.iter().cloned().fold(f32::MIN, f32::max);
+        e.iter().filter(|&&v| v < top - 40.0).count() as f32 / e.len() as f32
+    };
+    let (open, half) = (quiet(1.0), quiet(0.5));
+    eprintln!("stutter gate: {open:.2} of the time silent at Gate 100%, {half:.2} at 50%");
+    // half of every other slice (a quarter of the time), less the window's overlap at each edge
+    assert!(open < 0.02, "{open}");
+    assert!((0.12..0.3).contains(&half), "{half}");
+}
+
+#[test]
+fn partials_split_the_tone_from_the_noise() {
+    let tone = sine(1000.0, 1.0);
+    let s: Vec<f32> = tone.iter().zip(noise(1.0)).map(|(a, b)| a + 0.3 * b).collect();
+    let base = Uniforms { chain: with(PARTIALS), part_count: 1.0, ..Uniforms::default() };
+    let (dry, _) = run(&Uniforms { chain: with(PARTIALS), ..Uniforms::default() }, &s);
+    let (tonal, _) = run(&Uniforms { part_balance: 1.0, ..base }, &s);
+    let (noisy, _) = run(&Uniforms { part_balance: -1.0, ..base }, &s);
+    let (d, t, n) = (steady(&dry), steady(&tonal), steady(&noisy));
+    let share = share_at(t, FS, &[1000.0]);
+    let removed = 10.0 * (band(d, 1000.0) / band(n, 1000.0)).log10();
+    let rest = |x: &[f32]| power_spectrum(x).iter().sum::<f32>() - band(x, 1000.0);
+    let noise_change = 10.0 * (rest(n) / rest(d)).log10();
+    eprintln!("partials: tonal share {share:.3}, tone removed {removed:.1} dB, noise {noise_change:+.2} dB");
+    assert!(share > 0.95);
+    assert!(removed > 30.0);
+    assert!(noise_change.abs() < 2.0);
+    // a chord with Count 1 keeps the loudest note
+    let chord: Vec<f32> = sine(500.0, 1.0)
+        .iter()
+        .zip(sine(700.0, 1.0))
+        .zip(sine(1100.0, 1.0))
+        .map(|((a, b), c)| a + 0.5 * b + 0.3 * c)
+        .collect();
+    let (one, _) = run(&Uniforms { part_balance: 1.0, ..base }, &chord);
+    let share = share_at(steady(&one), FS, &[500.0]);
+    eprintln!("partials: chord, Count 1 keeps {share:.3} at the loudest note");
+    assert!(share > 0.9);
+}
+
+#[test]
+fn kaleidoscope_tiles_a_band_up_and_down() {
+    let s = sine(500.0, 1.0);
+    let u = Uniforms { chain: with(KALEIDO), kal_mix: 1.0, kal_center_hz: 500.0, kal_width: 1.0, ..Uniforms::default() };
+    let (out, _) = run(&u, &s);
+    let x = steady(&out);
+    let at = |hz| 10.0 * (band(x, hz) / band(x, 500.0)).log10();
+    let tiles = [125.0, 250.0, 1000.0, 2000.0, 4000.0];
+    let share = share_at(x, FS, &[31.25, 62.5, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0]);
+    eprintln!("kaleidoscope: {:?} dB, share {share:.3}", tiles.map(at));
+    for hz in tiles {
+        assert!(at(hz) > -12.0, "a tile at {hz} Hz: {} dB", at(hz));
+    }
+    assert!(share > 0.95);
 }

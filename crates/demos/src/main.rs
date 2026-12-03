@@ -3,7 +3,12 @@
 //! ```text
 //! cargo run --release -p spectromorph_demos -- [OUT_DIR]     # default: docs/media
 //! cargo run --release -p spectromorph_demos -- --manual [OUT_DIR]   # default: docs/manual/fx
+//! cargo run --release -p spectromorph_demos -- --gallery            # docs/media/gallery + docs/SAMPLES.md
 //! ```
+//!
+//! `--gallery` plays every factory preset on three of the six gallery instruments
+//! (piano, pad, bells, bass, voice, arp), with a small picture each, and writes
+//! the page that lists them.
 //!
 //! `--manual` draws the click track dry and through each module's showcase
 //! (`spectromorph::showcase`), for the manual's before/after pictures.
@@ -78,6 +83,10 @@ const SAMPLES: &[Sample] = &[
     Sample { stem: "drums-glitter", source: "drums", preset: Some("Glitter"), snapshots: &[] },
     Sample { stem: "synth-barber-pole", source: "synth", preset: Some("Barber Pole"), snapshots: &[] },
     Sample { stem: "guitar-dissolve", source: "guitar", preset: Some("Dissolve"), snapshots: &[] },
+    Sample { stem: "synth-octave-organ", source: "synth", preset: Some("Octave Organ"), snapshots: &[] },
+    Sample { stem: "drums-glitch-repeat", source: "drums", preset: Some("Glitch Repeat"), snapshots: &[] },
+    Sample { stem: "guitar-pure-partials", source: "guitar", preset: Some("Pure Partials"), snapshots: &[] },
+    Sample { stem: "synth-kaleido-bells", source: "synth", preset: Some("Kaleido Bells"), snapshots: &[] },
     Sample { stem: "guitar-frozen", source: "guitar", preset: Some("Frozen Drone"), snapshots: &[0.45, 1.6, 2.75] },
     Sample { stem: "drums-spider-echoes", source: "drums", preset: Some("Spider Echoes"), snapshots: &[] },
     Sample { stem: "drums-glitch-spider", source: "drums", preset: Some("Glitch Spider"), snapshots: &[] },
@@ -85,6 +94,18 @@ const SAMPLES: &[Sample] = &[
     Sample { stem: "guitar-frozen-web", source: "guitar", preset: Some("Frozen Web"), snapshots: &[] },
     Sample { stem: "synth-crystal-choir", source: "synth", preset: Some("Crystal Choir"), snapshots: &[] },
     Sample { stem: "drums-scale-runner", source: "drums", preset: Some("Scale Runner"), snapshots: &[] },
+    Sample { stem: "guitar-memory-lane", source: "guitar", preset: Some("Memory Lane"), snapshots: &[] },
+    Sample { stem: "synth-deja-vu", source: "synth", preset: Some("Déjà Vu"), snapshots: &[] },
+    Sample { stem: "drums-octave-ladder", source: "drums", preset: Some("Octave Ladder"), snapshots: &[] },
+    Sample { stem: "guitar-falling-leaves", source: "guitar", preset: Some("Falling Leaves"), snapshots: &[] },
+    Sample { stem: "synth-grain-cloud", source: "synth", preset: Some("Grain Cloud"), snapshots: &[] },
+    Sample { stem: "guitar-stutter-gun", source: "guitar", preset: Some("Stutter Gun"), snapshots: &[] },
+    Sample { stem: "guitar-endless-sustain", source: "guitar", preset: Some("Endless Sustain"), snapshots: &[] },
+    Sample { stem: "synth-glass-shards", source: "synth", preset: Some("Glass Shards"), snapshots: &[] },
+    Sample { stem: "guitar-ghost-drone", source: "guitar", preset: Some("Ghost Drone"), snapshots: &[] },
+    Sample { stem: "guitar-sample-and-hold", source: "guitar", preset: Some("Sample & Hold"), snapshots: &[] },
+    Sample { stem: "synth-minor-haze", source: "synth", preset: Some("Minor Haze"), snapshots: &[] },
+    Sample { stem: "synth-frozen-stutter", source: "synth", preset: Some("Frozen Stutter"), snapshots: &[] },
 ];
 
 /// Run `input` (mono) through the engine with `preset`, firing snapshots at the given times.
@@ -129,9 +150,14 @@ fn write_wav(path: &Path, l: &[f32], r: &[f32]) {
 }
 
 fn to_mp3(wav: &Path, mp3: &Path) -> bool {
+    to_mp3_at(wav, mp3, 160)
+}
+
+fn to_mp3_at(wav: &Path, mp3: &Path, kbps: u32) -> bool {
+    let rate = kbps.to_string();
     let quiet = || std::process::Stdio::null();
     let lame = std::process::Command::new("lame")
-        .args(["--silent", "-b", "160"])
+        .args(["--silent", "-b", rate.as_str()])
         .arg(wav)
         .arg(mp3)
         .stderr(quiet())
@@ -142,7 +168,7 @@ fn to_mp3(wav: &Path, mp3: &Path) -> bool {
     std::process::Command::new("ffmpeg")
         .args(["-y", "-loglevel", "error", "-i"])
         .arg(wav)
-        .args(["-codec:a", "libmp3lame", "-b:a", "160k"])
+        .args(["-codec:a", "libmp3lame", "-b:a", &format!("{kbps}k")])
         .arg(mp3)
         .stderr(quiet())
         .status()
@@ -189,6 +215,105 @@ fn spectrogram_png(path: &Path, x: &[f32], img_w: usize, img_h: usize) {
     enc.write_header().unwrap().write_image_data(&img).unwrap();
 }
 
+/// The gallery's instruments, each preset played on three of them.
+const GALLERY_SOURCES: [&str; 6] = ["piano", "pad", "bells", "bass", "voice", "arp"];
+const GALLERY_SECONDS: f32 = 9.0;
+const GALLERY_W: usize = 480;
+const GALLERY_H: usize = 110;
+
+/// A file-name slug: "Déjà Vu" -> "deja-vu", "Sample & Hold" -> "sample-hold".
+fn slug(name: &str) -> String {
+    let mut out = String::new();
+    for c in name.chars().flat_map(char::to_lowercase) {
+        let c = match c {
+            'à' | 'á' | 'â' | 'ä' => 'a',
+            'è' | 'é' | 'ê' | 'ë' => 'e',
+            'ì' | 'í' | 'î' | 'ï' => 'i',
+            'ò' | 'ó' | 'ô' | 'ö' => 'o',
+            'ù' | 'ú' | 'û' | 'ü' => 'u',
+            c => c,
+        };
+        if c.is_ascii_alphanumeric() {
+            out.push(c);
+        } else if !out.ends_with('-') && !out.is_empty() {
+            out.push('-');
+        }
+    }
+    out.trim_end_matches('-').to_string()
+}
+
+/// Render one gallery clip: MP3 at 128 kbps and a small spectrogram.
+fn gallery_clip(out: &Path, stem: &str, source: &str, preset: Option<&Preset>) {
+    let input = demo::source(source, SR, GALLERY_SECONDS).expect("known source");
+    let (mut l, mut r) = match preset {
+        None => (input.clone(), input.clone()),
+        Some(p) => process(&input, p, &[]),
+    };
+    finish(&mut l, &mut r);
+    let mono: Vec<f32> = l.iter().zip(&r).map(|(a, b)| 0.5 * (a + b)).collect();
+    spectrogram_png(&out.join(format!("{stem}.png")), &mono, GALLERY_W, GALLERY_H);
+    let wav = std::env::temp_dir().join("spectromorph-gallery").join(format!("{stem}.wav"));
+    write_wav(&wav, &l, &r);
+    assert!(to_mp3_at(&wav, &out.join(format!("{stem}.mp3")), 128), "the gallery needs lame or ffmpeg");
+    let _ = std::fs::remove_file(&wav);
+}
+
+/// Every factory preset on three gallery instruments, rendered in parallel, and docs/SAMPLES.md.
+fn gallery() {
+    let out = PathBuf::from("docs/media/gallery");
+    std::fs::create_dir_all(&out).expect("create output dir");
+    std::fs::create_dir_all(std::env::temp_dir().join("spectromorph-gallery")).unwrap();
+    let presets: Vec<Preset> = factory().into_iter().filter(|p| p.name != "Init").collect();
+    // (stem, source, preset index); preset i plays on instruments i, i+2 and i+4, so each gets a mix
+    let mut jobs: Vec<(String, &str, Option<usize>)> = GALLERY_SOURCES.iter().map(|s| (format!("{s}-dry"), *s, None)).collect();
+    let dry_only = std::env::var_os("GALLERY_DRY_ONLY").is_some();
+    for (i, p) in presets.iter().enumerate().filter(|_| !dry_only) {
+        for k in 0..3 {
+            let src = GALLERY_SOURCES[(i + 2 * k) % GALLERY_SOURCES.len()];
+            jobs.push((format!("{src}-{}", slug(&p.name)), src, Some(i)));
+        }
+    }
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| loop {
+                let j = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some((stem, src, p)) = jobs.get(j) else { break };
+                gallery_clip(&out, stem, src, p.map(|i| &presets[i]));
+                println!("{}", out.join(format!("{stem}.mp3")).display());
+            });
+        }
+    });
+    // the page
+    let mut md = String::from(
+        "# Sample gallery\n\n\
+         Every factory preset played on three of six more synthesized instruments, through the real engine, \
+         as the plugin would process them (the main samples, on guitar, synth and drums, are in the [README](../README.md#listen)). \
+         Click a picture to listen. Regenerate with `cargo run --release -p spectromorph_demos -- --gallery`.\n\n\
+         ## The instruments, dry\n\n| | | |\n|---|---|---|\n",
+    );
+    for row in GALLERY_SOURCES.chunks(3) {
+        md.push('|');
+        for s in row {
+            md.push_str(&format!(" **{s}**<br>[<img src=\"media/gallery/{s}-dry.png\" width=\"260\">](media/gallery/{s}-dry.mp3) |"));
+        }
+        md.push('\n');
+    }
+    md.push_str("\n## The presets\n\n| Preset | | | |\n|---|---|---|---|\n");
+    for (i, p) in presets.iter().enumerate() {
+        md.push_str(&format!("| **{}** |", p.name));
+        for k in 0..3 {
+            let src = GALLERY_SOURCES[(i + 2 * k) % GALLERY_SOURCES.len()];
+            let stem = format!("{src}-{}", slug(&p.name));
+            md.push_str(&format!(" {src}<br>[<img src=\"media/gallery/{stem}.png\" width=\"260\">](media/gallery/{stem}.mp3) |"));
+        }
+        md.push('\n');
+    }
+    std::fs::write("docs/SAMPLES.md", md).expect("write docs/SAMPLES.md");
+    println!("docs/SAMPLES.md");
+}
+
 /// Every factory preset has at least one sample, so the README can list them all.
 fn check_coverage(presets: &[Preset]) {
     for p in presets {
@@ -227,6 +352,10 @@ fn manual(out: &Path) {
 
 fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("--gallery") {
+        gallery();
+        return;
+    }
     if args.first().map(String::as_str) == Some("--manual") {
         args.remove(0);
         manual(&args.first().map(PathBuf::from).unwrap_or_else(|| "docs/manual/fx".into()));
@@ -238,7 +367,9 @@ fn main() {
     std::fs::create_dir_all(&tmp).unwrap();
     let presets = factory();
     check_coverage(&presets);
-    for s in SAMPLES {
+    // an optional second argument (comma-separated) renders only the samples whose stem contains one of them
+    let only = args.get(1).cloned().unwrap_or_default();
+    for s in SAMPLES.iter().filter(|s| only.split(',').any(|o| s.stem.contains(o))) {
         let input = demo::source(s.source, SR, SECONDS).expect("known source");
         let (mut l, mut r) = match s.preset {
             None => (input.clone(), input.clone()),

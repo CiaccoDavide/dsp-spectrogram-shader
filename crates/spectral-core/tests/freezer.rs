@@ -1,6 +1,8 @@
 //! Auto Freeze: off is the identity, a grabbed band keeps ringing at its
 //! pitch and falls 60 dB over Decay, tuning moves it onto the scale, and a busy
 //! freezer never holds more than its pool.
+mod common;
+use common::{loudest, share_at};
 use spectral_core::scale::Key;
 use spectral_core::spider::SLOTS;
 use spectral_core::{SpectralProcessor, SpiderParams, SpiderTrace, Uniforms};
@@ -147,5 +149,44 @@ fn a_busy_freezer_stays_within_its_pool_and_bounded() {
         };
         let (early, late) = (rms(3.0, 6.0), rms(16.0, 20.0));
         assert!(late < 2.0 * early, "{blend:?}: the level keeps growing: {early} → {late}");
+    }
+}
+
+#[test]
+fn a_hold_sounds_as_loud_and_as_pitched_as_it_looks() {
+    // a held band, against the source it was taken from: in the picture and in the audio
+    for parts in [&[1000.0f32][..], &[1000.0, 1070.0, 1150.0][..]] {
+        for diffusion in [0.0, 0.35] {
+            let fft = 4096;
+            let secs = 2.4;
+            let s: Vec<f32> = (0..(secs * FS) as usize)
+                .map(|i| {
+                    let t = i as f32 / FS;
+                    if (0.5..1.05).contains(&t) {
+                        parts.iter().map(|h| (TAU * h * t).sin()).sum::<f32>() * 0.5 / parts.len() as f32
+                    } else {
+                        0.0
+                    }
+                })
+                .collect();
+            let u = Uniforms { diffusion, ..base(SpiderParams { height_st: (6.0, 6.0), ..hold(20.0) }) };
+            let mut p = SpectralProcessor::new(fft, FS);
+            p.set_delay_now(fft);
+            let mut out = s.clone();
+            let mut cols = Vec::new();
+            for chunk in out.chunks_mut(256) {
+                p.process_block(chunk, &u, &mut |_, o| cols.push(o.mag.clone()));
+            }
+            let fps = cols.len() as f32 / secs;
+            let lead = fft as f32 / FS;
+            let level = |t: f32| cols[((t - lead) * fps) as usize].iter().map(|m| m * m).sum::<f32>().sqrt();
+            let drawn = db(level(2.0)) - db(level(0.9));
+            let (src, held) = (&out[(0.85 * FS) as usize..(0.95 * FS) as usize], &out[(1.9 * FS) as usize..(2.1 * FS) as usize]);
+            let heard = db(loudest(held)) - db(loudest(src));
+            let clean = share_at(held, FS, parts);
+            let what = format!("{} partial(s), diffusion {diffusion}", parts.len());
+            assert!((heard - drawn).abs() < 1.0, "{what}: heard {heard:+.1} dB, drawn {drawn:+.1} dB");
+            assert!(clean > 0.95, "{what}: only {clean:.2} of the hold is at its pitch");
+        }
     }
 }

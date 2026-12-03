@@ -1,11 +1,12 @@
 //! Runs an ordered list of kernels once per STFT hop and keeps the feedback texture.
 
-use crate::frame::SpectralFrame;
+use crate::frame::{wrap_phase, SpectralFrame};
 use crate::kernel::{FrameCtx, Kernel, KernelIo, PostKernel, Uniforms};
 use crate::kernels::{decay::Decay, phase::Phase, shift::Shift, smear::Smear};
 use crate::post::{
-    contrast::Contrast, displace::Displace, dither::Dither, edges::Edges, fold::Fold, glow::Glow, pixelate::Pixelate,
-    posterize::Posterize, scanlines::Scanlines, warp::Warp,
+    contrast::Contrast, displace::Displace, dither::Dither, edges::Edges, fold::Fold, glow::Glow, kaleido::Kaleido,
+    partials::Partials, pixelate::Pixelate, posterize::Posterize, scanlines::Scanlines, stack::Stack, stutter::Stutter,
+    warp::Warp,
 };
 use crate::snapshot::SnapshotBank;
 use crate::spider::{Spider, SpiderMode, SpiderTrace};
@@ -31,6 +32,8 @@ pub struct SpectralChain {
     hop: usize,
     window_gain: f32,
     incoherent_scale: f32,
+    /// Where the current windows centre the sound in the frame, in samples.
+    window_centre: usize,
     frame_index: u64,
     /// The loop placement and rack used on the previous frame, to reset units that
     /// move or join the rack.
@@ -46,7 +49,7 @@ pub fn default_kernels() -> Vec<Box<dyn Kernel>> {
 /// The default post-processing pass, indexed by the unit ids in [`crate::order`]:
 /// Edges, Shape (sharpen + contrast), Pixelate, Posterize, Geometry (mirror, warp,
 /// wobble), Glow, then the units outside the default rack: Displace, Fold, Dither,
-/// Scanlines. [`ChainOrder`](crate::ChainOrder) sets which run and in what order; by
+/// Scanlines, Stack, Stutter, Partials, Kaleidoscope. [`ChainOrder`](crate::ChainOrder) sets which run and in what order; by
 /// default bloom comes last, as in a renderer.
 pub fn default_post() -> Vec<Box<dyn PostKernel>> {
     vec![
@@ -60,6 +63,10 @@ pub fn default_post() -> Vec<Box<dyn PostKernel>> {
         Box::new(Fold),
         Box::new(Dither::default()),
         Box::new(Scanlines::default()),
+        Box::new(Stack::default()),
+        Box::new(Stutter::default()),
+        Box::new(Partials::default()),
+        Box::new(Kaleido::default()),
     ]
 }
 
@@ -98,6 +105,7 @@ impl SpectralChain {
             hop,
             window_gain,
             incoherent_scale: 1.0,
+            window_centre: fft_size / 2,
             frame_index: 0,
             last_in_loop: 0,
             last_rack: 0,
@@ -127,14 +135,23 @@ impl SpectralChain {
 
     /// The STFT switched window mode. Rescale the stored image, the kernels and
     /// the snapshots, so the tail keeps its level and the snapshots their pitch.
-    pub fn reconfigure(&mut self, hop: usize, window_gain: f32, incoherent_scale: f32) {
+    /// `window_centre` is where the new windows centre the sound (see
+    /// [`WindowMode::centre`]): the stored phases are turned by the shift, so a
+    /// phase-locked partial lands where the new synthesis window plays it.
+    pub fn reconfigure(&mut self, hop: usize, window_gain: f32, incoherent_scale: f32, window_centre: usize) {
+        let centre_shift = window_centre as f32 - self.window_centre as f32;
+        self.window_centre = window_centre;
         self.incoherent_scale = incoherent_scale;
         let hop_ratio = hop as f32 / self.hop as f32;
         let gain_ratio = window_gain / self.window_gain;
         self.hop = hop;
         self.window_gain = window_gain;
+        let turn = -std::f32::consts::TAU * centre_shift / self.fft_size as f32;
         for f in [&mut self.out, &mut self.feedback, &mut self.post_frame] {
             f.mag.iter_mut().for_each(|m| *m *= gain_ratio);
+            for (k, ph) in f.phase.iter_mut().enumerate() {
+                *ph = wrap_phase(*ph + turn * k as f32);
+            }
         }
         for k in &mut self.kernels {
             k.reconfigure(hop_ratio, gain_ratio);
@@ -142,7 +159,7 @@ impl SpectralChain {
         for p in &mut self.post {
             p.reconfigure(hop_ratio, gain_ratio);
         }
-        self.snapshots.reconfigure(hop_ratio, gain_ratio);
+        self.snapshots.reconfigure(hop_ratio, gain_ratio, turn);
         self.spider.reconfigure(gain_ratio);
         self.freezer.reconfigure(gain_ratio);
     }
@@ -206,6 +223,7 @@ impl SpectralChain {
             fft_size: self.fft_size,
             hop: self.hop,
             window_gain: self.window_gain,
+            window_centre: self.window_centre,
             noise_gain: self.incoherent_scale.powf(crate::kernels::phase::incoherence(uniforms.diffusion)),
             frame_index: self.frame_index,
             uniforms,
@@ -395,9 +413,11 @@ impl SpectralProcessor {
     }
 
     fn apply_mode(&mut self, mode: WindowMode) {
-        if mode != self.stft.mode() {
+        let old = self.stft.mode();
+        if mode != old {
             self.stft.configure(mode);
-            self.chain.reconfigure(self.stft.hop(), self.stft.window_gain(), self.stft.incoherent_scale());
+            let centre = mode.centre(self.stft.fft_size());
+            self.chain.reconfigure(self.stft.hop(), self.stft.window_gain(), self.stft.incoherent_scale(), centre);
         }
     }
 

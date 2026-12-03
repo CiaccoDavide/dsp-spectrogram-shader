@@ -175,11 +175,11 @@ svg text { font-family: "Helvetica Neue", Helvetica, sans-serif; }
     <li data-toc="2"><span class="n">2</span><span class="d">Getting started<small>Installing the plug-ins, the live app, DAW compatibility</small></span><span class="p">5</span></li>
     <li data-toc="3"><span class="n">3</span><span class="d">Panel descriptions<small>Every control on the screen, numbered</small></span><span class="p">6</span></li>
     <li data-toc="4"><span class="n">4</span><span class="d">Signal flow<small>The order every spectrogram column goes through</small></span><span class="p">8</span></li>
-    <li data-toc="5"><span class="n">5</span><span class="d">The sound modules<small>Feedback, Time blur, Freeze, the ten image effects, Output</small></span><span class="p">9</span></li>
-    <li data-toc="6"><span class="n">6</span><span class="d">The effect chain<small>The rack: adding, removing and reordering effects, Loop FX</small></span><span class="p">21</span></li>
-    <li data-toc="7"><span class="n">7</span><span class="d">Presets<small>The 37 factory presets, saving your own, the file format</small></span><span class="p">23</span></li>
-    <li data-toc="8"><span class="n">8</span><span class="d">DAW and MIDI<small>Automation, MIDI implementation, tails, latency</small></span><span class="p">27</span></li>
-    <li data-toc="9"><span class="n">9</span><span class="d">Appendix<small>Troubleshooting, specifications, parameter list</small></span><span class="p">29</span></li>
+    <li data-toc="5"><span class="n">5</span><span class="d">The sound modules<small>Feedback, Time blur, Freeze, the fourteen image effects, Output</small></span><span class="p">9</span></li>
+    <li data-toc="6"><span class="n">6</span><span class="d">The effect chain<small>The rack: adding, removing and reordering effects, Loop FX</small></span><span class="p">23</span></li>
+    <li data-toc="7"><span class="n">7</span><span class="d">Presets<small>The 53 factory presets, saving your own, the file format</small></span><span class="p">25</span></li>
+    <li data-toc="8"><span class="n">8</span><span class="d">DAW and MIDI<small>Automation, MIDI implementation, tails, latency</small></span><span class="p">31</span></li>
+    <li data-toc="9"><span class="n">9</span><span class="d">Appendix<small>Troubleshooting, specifications, parameter list</small></span><span class="p">33</span></li>
   </ul>
 
   <h2>About this manual</h2>
@@ -206,13 +206,13 @@ svg text { font-family: "Helvetica Neue", Helvetica, sans-serif; }
   <div class="feat">
     <div><b>A reverb you can see</b><span>A time-axis blur with a true RT60, frequency-dependent damping and phase diffusion, from metallic to smooth.</span></div>
     <div><b>Motion in the loop</b><span>Smear, pitch glide and an octave-up shimmer inside the feedback loop.</span></div>
-    <div><b>Ten image effects</b><span>Edges, Shape, Pixelate, Posterize, Geometry and Glow, plus Band displace, Gradient fold, Dither and Scanlines.</span></div>
+    <div><b>Fourteen image effects</b><span>Edges, Shape, Pixelate, Posterize, Geometry and Glow, plus Band displace, Gradient fold, Dither, Scanlines, Stack, Stutter, Partials and Kaleidoscope.</span></div>
     <div><b>Your rack</b><span>Add and remove effects, drag the cards to reorder them, switch each one on or off. Saved with presets and projects.</span></div>
     <div><b>Loop FX (experimental)</b><span>Drop an effect inside the feedback loop so it acts again on every repeat of the tail.</span></div>
     <div><b>Freeze</b><span>Capture the current image as a layer that sustains forever. Up to 8 layers, each muted or released on its own.</span></div>
     <div><b>Near-zero latency</b><span>The dry path is direct; the wet path can be as short as 1.3 ms with low-delay windows.</span></div>
     <div><b>Plug-in and live app</b><span>VST3 and CLAP with automation, tail reporting and MIDI freezes; a standalone app for any input and output.</span></div>
-    <div><b>37 factory presets</b><span>Reverbs, motion, image effects, reordered chains and Loop FX, plus your own as plain JSON files.</span></div>
+    <div><b>53 factory presets</b><span>Reverbs, motion, image effects, reordered chains and Loop FX, plus your own as plain JSON files.</span></div>
     <div><b>Real-time safe</b><span>The audio thread never allocates, locks or waits. Tests check this in every debug build.</span></div>
   </div>
   <div class="pn">3</div>
@@ -337,8 +337,8 @@ cargo run --release -p spectromorph_live -- --list</pre>
   <ul class="num-list">
     <li><span class="b">1</span><div><strong>Preset bar</strong><b>‹</b> and <b>›</b> step through the presets; click the name to open the menu (factory presets, your presets, rename, delete, open folder). The small label says <i>FACTORY</i> or <i>USER</i>, and an amber dot marks unsaved changes.</div></li>
     <li><span class="b">2</span><div><strong>Save</strong>Stores the current sound as a new preset, or overwrites the user preset you're editing.</div></li>
-    <li><span class="b">3</span><div><strong>FFT</strong>Window size: 512, 1024, 2048 or 4096 samples. Larger sizes give finer pitch and smoother tails; smaller sizes keep transients sharper. Switching never clicks, and tails carry over.</div></li>
-    <li><span class="b">4</span><div><strong>Blend</strong>How new input combines with the tail. <b>Max</b> keeps the louder of the two, like persistence of vision. <b>Sum</b> adds them, like light on film: denser, and louder with long decays.</div></li>
+    <li><span class="b">3</span><div><strong>FFT</strong>Window size: 512, 1024, 2048 or 4096 samples. Larger sizes give finer pitch and smoother tails; smaller sizes keep transients sharper. The default, 4096, is fine enough (about 12 Hz) to keep the harmonics of a low guitar note apart. Switching never clicks, and tails carry over.</div></li>
+    <li><span class="b">4</span><div><strong>Blend</strong>How new input combines with the tail. <b>Sum</b> (the default) adds the input's energy, like light on film or sound in a room: held notes build the tail up, short clicks barely touch it. <b>Max</b> keeps the louder of the two, like persistence of vision: every peak, clicks and pick attacks included, is held at full level.</div></li>
   </ul>
   <div class="pn">6</div>
 </section>
@@ -349,7 +349,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
   <div class="tab t3">Panel</div>
   <h2>Spectrogram and Frozen</h2>
   <ul class="num-list">
-    <li><span class="b">5</span><div><strong>Spectrogram</strong>The wet output, scrolling right to left at 4.8 s per screen, on a log frequency scale from 30 Hz to 18 kHz. Hover to read the frequency and level under the pointer.</div></li>
+    <li><span class="b">5</span><div><strong>Spectrogram</strong>The wet output, scrolling right to left at 4.8 s per screen, on a log frequency scale from 30 Hz to 18 kHz. It is drawn in time with what you hear: each column appears at the right edge when its sound comes out, one Pre-delay after it was computed. It shows the wet signal at full level; <b>Mix</b> sets how loud that is against the dry. Hover to read the frequency and level under the pointer.</div></li>
     <li><span class="b">6</span><div><strong>Wet delay readout</strong>The actual delay of the wet signal, which follows <b>Pre-delay</b>.</div></li>
     <li><span class="b">7</span><div><strong>Level scale and palettes</strong>The dB colour scale, and the palette buttons: <b>Magma</b>, <b>Aurora</b>, <b>Ember</b>. The palette is saved with the project.</div></li>
     <li><span class="b">8</span><div><strong>Input strip</strong>The dry input, scrolling under the output, with the <b>Stereo · L · R · Sum</b> input selector. It picks which channels feed the effect; the output is always a wide stereo tail.</div></li>
@@ -464,7 +464,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
   <div class="tab t5">Modules</div>
   <div class="chap"><div class="num">5</div><div><div class="kicker">The sound modules</div><h1>The feedback loop</h1></div></div>
   <p>The two cards inside the <b>Feedback loop</b> bracket shape the tail. Everything there runs again on every repeat, so small settings add up over time. Freeze and Output sit after the loop.</p>
-  <p class="small">The pictures: a metronome click track (an impulse plus a short 1 kHz ping, 1.5 kHz on the first beat) played through a short, wet-only tail (Decay 0.4 s, Mix 100%, FFT 1024). <b>Before</b> has the module's own knobs at their defaults; <b>After</b> uses the settings on the card. Spectrograms span 6 s and 30 Hz–18 kHz.</p>
+  <p class="small">The pictures: a metronome click track (an impulse plus a short 1 kHz ping, 1.5 kHz on the first beat) played through a short, wet-only tail (Decay 0.4 s, Mix 100%, FFT 1024, Max blend, 3 ms pre-delay). <b>Before</b> has the module's own knobs at their defaults; <b>After</b> uses the settings on the card. Spectrograms span 6 s and 30 Hz–18 kHz.</p>
   <div class="mod"><span class="dot" style="background:var(--cyan)"></span><span class="name">Feedback</span><span class="where">Row 1 · in the loop</span></div><div class="rule"></div>
   <div class="fx-top"><img src="fx/feedback-card.png" alt="The Feedback card"><p>Moves the tail around on every repeat: blurs it across frequency, slides it in pitch, or feeds an octave-up copy back in. In the picture each click's tail spreads, drifts upward and grows a ghost an octave higher.</p></div>
   <table>
@@ -489,7 +489,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
     <tr><td class="n">Decay (RT60)</td><td class="r">0.1–30 s (3 s)</td><td>The time for the tail to fall by 60 dB: the length of the fade along the time axis. Under a second sounds like a room; above 10 s, like a cathedral or a pad.</td></tr>
     <tr><td class="n">Damping</td><td class="r">0–100% (30%)</td><td>High frequencies fade faster than low ones, like air and wall absorption. 0% keeps the tail bright.</td></tr>
-    <tr><td class="n">Diffusion</td><td class="r">0–100% (35%)</td><td>The phase of the tail. At 0% each frequency keeps its exact phase and rings like a tuned, metallic resonator. Up to 70% each partial drifts slowly in pitch: notes ring on at their pitch, chorused like a hall, and fade over the Decay. Above 70% random phase takes over, and at 100% the tail is a smooth, dense noise wash.</td></tr>
+    <tr><td class="n">Diffusion</td><td class="r">0–100% (35%)</td><td>The phase of the tail. At 0% each frequency keeps its exact phase and rings like a tuned, metallic resonator. Up to 70% each partial drifts slowly in pitch, by a few cents, with its bins locked together: notes ring on at their pitch, chorused like a hall, and fade over the Decay. Above 70% random phase takes over, and at 100% the tail is a smooth, dense noise wash.</td></tr>
   </table>
   <div class="ba">
     <div><img src="fx/time-blur-before.png" alt=""><div class="cap">Before: the dry click track</div></div>
@@ -519,7 +519,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
     <tr><td class="n">Mix</td><td class="r">0–100% (50%)</td><td>Dry/wet balance. At 50%, both are at full level; above it the dry signal fades, below it the wet one does.</td></tr>
     <tr><td class="n">Output</td><td class="r">−30 to +12 dB (0 dB)</td><td>Output gain.</td></tr>
-    <tr><td class="n">Pre-delay</td><td class="r">1–500 ms (3 ms)</td><td>The delay of the wet signal. Moving it glides the delay like tape. Short values switch to low-delay windows (see page <span data-ref="latency">28</span>).</td></tr>
+    <tr><td class="n">Pre-delay</td><td class="r">1–500 ms (95 ms)</td><td>The delay of the wet signal. Moving it glides the delay like tape. The default is long enough for the classic window at FFT 4096, which keeps the tail's pitches exact. Short values switch to low-delay windows (see page <span data-ref="latency">32</span>).</td></tr>
   </table>
   <div class="ba">
     <div><img src="fx/output-before.png" alt=""><div class="cap">Before: Output at its defaults</div></div>
@@ -529,9 +529,9 @@ cargo run --release -p spectromorph_live -- --list</pre>
   <p>On every frame, each frequency bin of the previous output is multiplied by the gain that makes a 60 dB fall take exactly <b>Decay</b> seconds, then combined with the new input using <b>Blend</b>. In tests, the measured RT60 lands within 10% of the setting in every FFT size and window mode.</p>
   <div class="note memo" data-label="TIPS">
     <ul>
-      <li>For a hall that sustains notes (guitar, keys, voice), keep <b>Diffusion</b> around 30–50% and add a little <b>Damping</b>; try the <b>Guitar Hall</b> preset. Above 70% the tail turns into a noise wash; at 0% it rings like metal.</li>
+      <li>For a hall that sustains notes (guitar, keys, voice), keep <b>Diffusion</b> around 30–50%, add a little <b>Damping</b>, and keep the FFT at 4096 with a Pre-delay of 85 ms or more, as <b>Init</b> and <b>Guitar Hall</b> do: smaller windows can't keep the harmonics of low notes apart. Above 70% the tail turns into a noise wash; at 0% it rings like metal.</li>
       <li><b>Glide</b> at ±3–8 st/s with a long decay gives rising smoke or falling ghosts. Combine a little <b>Smear</b> to soften the steps.</li>
-      <li>With <b>Blend</b> set to <b>Sum</b>, long decays build up more. Lower <b>Mix</b> or <b>Output</b> to compensate.</li>
+      <li><b>Sum</b> blend builds the tail from what you hold, like a room: a sustained note fills it and a pick attack hardly does. <b>Max</b> holds every peak at full level, clicks included, which suits drums and glitchy sounds. With Sum, long decays build up more: lower <b>Mix</b> or <b>Output</b> to compensate.</li>
     </ul>
   </div>
   <h3>Working with snapshots</h3>
@@ -638,7 +638,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>5 · The sound modules</span></div>
   <div class="tab t5">Modules</div>
   <h2 class="bar" style="margin-top:0">Image FX II</h2>
-  <p>Four more effects that treat the spectrogram as a greyscale image. They aren't in the default rack: add them with the <b>+</b> slot at the end of the Image FX row (chapter 6).</p>
+  <p>Eight more effects that treat the spectrogram as an image: four that reshape it, and four that copy, split or tile it. They aren't in the default rack: add them with the <b>+</b> slot at the end of the Image FX row (chapter 6).</p>
   <div class="mod"><span class="dot" style="background:var(--sky)"></span><span class="name">Displace</span><span class="where">Band displace · add with +</span></div><div class="rule"></div>
   <div class="fx-top"><img src="fx/displace-card.png" alt="The Displace card"><p>Splits the spectrum into bands and delays each one, like displaced lines in a glitched image: a spectral delay. In the picture the highs arrive later than the lows, so every click bends into a rising chirp.</p></div>
   <table>
@@ -697,6 +697,69 @@ cargo run --release -p spectromorph_live -- --list</pre>
   <div class="pn">16</div>
 </section>
 
+<section class="page odd">
+  <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>5 · The sound modules</span></div>
+  <div class="tab t5">Modules</div>
+  <div class="mod" style="margin-top:0"><span class="dot" style="background:var(--cyan)"></span><span class="name">Stack</span><span class="where">Vertical copies · add with +</span></div><div class="rule"></div>
+  <div class="fx-top"><img src="fx/stack-card.png" alt="The Stack card"><p>A vertical duplicator: copies of the whole spectrum stacked at a pitch interval, like a harmonizer or an organ's octave stops. Each partial moves with its whole main lobe and keeps its own phase, so every copy is as clean and as loud as the original. In the picture each click grows three copies, one, two and three octaves up, each fainter than the last.</p></div>
+  <table>
+    <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
+    <tr><td class="n">Copies</td><td class="r">0–4 (0)</td><td>How many copies to stack. 0 is off.</td></tr>
+    <tr><td class="n">Interval</td><td class="r">±24 st (+12)</td><td>The distance between copies, in semitones. Copy 2 sits two intervals away, and so on. Negative stacks them below: sub-octaves.</td></tr>
+    <tr><td class="n">Falloff</td><td class="r">−24 to 0 dB (−6 dB)</td><td>Each copy is this much quieter than the one before it.</td></tr>
+    <tr><td class="n">Detune</td><td class="r">0–50 ct (0)</td><td>Pushes the copies off the interval by this many cents, alternately sharp and flat: a chorus-like thickness.</td></tr>
+  </table>
+  <div class="ba">
+    <div><img src="fx/stack-before.png" alt=""><div class="cap">Before: Stack at its defaults</div></div>
+    <div><img src="fx/stack-after.png" alt=""><div class="cap">After: 3 copies, +12 st, −6 dB each, Decay 1.5 s</div></div>
+  </div>
+  <div class="mod"><span class="dot" style="background:var(--sky)"></span><span class="name">Stutter</span><span class="where">Copies in time · add with +</span></div><div class="rule"></div>
+  <div class="fx-top"><img src="fx/stutter-card.png" alt="The Stutter card"><p>A horizontal duplicator, like a beat-repeat: the first slice of each cycle passes live and is recorded, then it repeats. Unpitched repeats are exact copies of the slice, attacks and all. In the picture every other click falls in a live slice and comes back twice, each repeat a fourth higher; the clicks that fall during the repeats are replaced.</p></div>
+  <table>
+    <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
+    <tr><td class="n">Length</td><td class="r">30–500 ms (125 ms)</td><td>The slice length. One cycle is the live slice plus its repeats.</td></tr>
+    <tr><td class="n">Repeats</td><td class="r">0–8 (0)</td><td>How many times each slice is played again. 0 is off.</td></tr>
+    <tr><td class="n">Pitch step</td><td class="r">±12 st (0)</td><td>Each repeat moves this many semitones further from the slice: rising or falling stairs.</td></tr>
+    <tr><td class="n">Gate</td><td class="r">10–100% (100%)</td><td>How much of each repeat sounds. Short gates chop the repeats into stabs.</td></tr>
+  </table>
+  <div class="ba">
+    <div><img src="fx/stutter-before.png" alt=""><div class="cap">Before: Stutter at its defaults</div></div>
+    <div><img src="fx/stutter-after.png" alt=""><div class="cap">After: Length 333 ms × 2 repeats, +5 st per repeat, Decay 0.4 s</div></div>
+  </div>
+  <div class="pn">17</div>
+</section>
+
+<section class="page even">
+  <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>5 · The sound modules</span></div>
+  <div class="tab t5">Modules</div>
+  <div class="mod" style="margin-top:0"><span class="dot" style="background:var(--ice)"></span><span class="name">Partials</span><span class="where">Tonal / noise split · add with +</span></div><div class="rule"></div>
+  <div class="fx-top"><img src="fx/partials-card.png" alt="The Partials card"><p>Splits each column into its strongest partials and the noise between them. Keep only the partials and any sound turns into a few pure sines; keep only the noise and you hear the breath, scrape and room without the notes. In the picture only the eight strongest lines of each tail survive.</p></div>
+  <table>
+    <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
+    <tr><td class="n">Count</td><td class="r">0–64 (0)</td><td>How many of the loudest peaks count as partials. 0 is off.</td></tr>
+    <tr><td class="n">Balance</td><td class="r">±1 (+1)</td><td>+1 keeps only the partials, −1 only the noise, 0 both (no change).</td></tr>
+    <tr><td class="n">Smooth</td><td class="r">0–100% (30%)</td><td>Holds a partial for a moment after it drops out of the loudest, so the chosen set doesn't flicker.</td></tr>
+  </table>
+  <div class="ba">
+    <div><img src="fx/partials-before.png" alt=""><div class="cap">Before: Partials at its defaults</div></div>
+    <div><img src="fx/partials-after.png" alt=""><div class="cap">After: Count 8, Balance +1 (partials only), Smooth 30%, Decay 1.5 s</div></div>
+  </div>
+  <div class="mod"><span class="dot" style="background:var(--lav)"></span><span class="name">Kaleidoscope</span><span class="where">Band tiling · add with +</span></div><div class="rule"></div>
+  <div class="fx-top"><img src="fx/kaleidoscope-card.png" alt="The Kaleidoscope card"><p>Takes one band of the spectrum and tiles it up and down the whole range, every other tile mirrored, like a kaleidoscope. Each partial in the band reappears in every tile at its new pitch. In the picture the octave around 500 Hz repeats as a ladder of copies from the lows to the highs.</p></div>
+  <table>
+    <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
+    <tr><td class="n">Mix</td><td class="r">0–100% (0%)</td><td>How much of the tiled image replaces the sound. 0 is off.</td></tr>
+    <tr><td class="n">Center</td><td class="r">100 Hz–4 kHz (500 Hz)</td><td>The centre of the band that is tiled.</td></tr>
+    <tr><td class="n">Width</td><td class="r">0.25–2 oct (1 oct)</td><td>The width of the band, and of every tile.</td></tr>
+    <tr><td class="n">Mirror</td><td class="r">Off / On (On)</td><td>Flips every other tile, so neighbouring tiles meet at matching edges.</td></tr>
+  </table>
+  <div class="ba">
+    <div><img src="fx/kaleidoscope-before.png" alt=""><div class="cap">Before: Kaleidoscope at its defaults</div></div>
+    <div><img src="fx/kaleidoscope-after.png" alt=""><div class="cap">After: Mix 80%, Center 500 Hz, Width 1 oct, Mirror on, Decay 1.5 s</div></div>
+  </div>
+  <div class="pn">18</div>
+</section>
+
 <section class="page odd" data-anchor="granular">
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>5 · The sound modules</span></div>
   <div class="tab t5">Modules</div>
@@ -717,6 +780,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td class="n">Height</td><td class="r">1–24 st (6 st)</td><td>How tall each fragment is.</td></tr>
     <tr><td class="n">Repeats</td><td class="r">1–8 (3)</td><td>How many times each fragment is placed again.</td></tr>
     <tr><td class="n">Distance</td><td class="r">20–2000 ms (250 ms)</td><td>Time between one copy and the next.</td></tr>
+    <tr><td class="n">Reach</td><td class="r">0–4000 ms (0)</td><td>How far back each fragment is taken from: 0 is what just played, up to 4 s ago, anywhere in the picture. The copies still land Distance after the grab.</td></tr>
     <tr><td class="n">Offset</td><td class="r">±24 st (0)</td><td>Pitch shift added at each repeat: +5 st makes a rising staircase of fourths.</td></tr>
     <tr><td class="n">Blur time, Blur freq</td><td class="r">0–100% (0%)</td><td>Soften each fragment along time and frequency before it is placed. At 0 it is placed as is: hard edges, glitchy.</td></tr>
   </table>
@@ -724,7 +788,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <div><img src="fx/granular-before.png" alt=""><div class="cap">Before: Granular at its defaults</div></div>
     <div><img src="fx/granular-after.png" alt=""><div class="cap">After: On, Rate 2 Hz, 1 arm of 300 ms × 12 st, ×3 every 100 ms, +5 st per repeat, Roam 0, Decay 0.4 s</div></div>
   </div>
-  <div class="pn">17</div>
+  <div class="pn">19</div>
 </section>
 
 <section class="page even">
@@ -733,12 +797,12 @@ cargo run --release -p spectromorph_live -- --list</pre>
   <div class="shot" style="width:56%;margin:1mm auto 3mm"><img src="fx/granular-modal.png" alt="The granular spider's settings"></div>
   <p class="cap" style="margin-top:-2mm">The settings modal. Esc, a click outside or <b>Done</b> closes it; <b>Reset</b> puts the spider's settings back to their defaults (it stays on or off, and the key is kept).</p>
   <h3>Fixed or random</h3>
-  <p>Each fragment setting (Arms, Width, Height, Repeats, Distance, Offset) has a <b>Fixed</b> / <b>Rand</b> switch. Fixed shows one knob. Rand shows <b>Min</b> and <b>Max</b>, and each fragment draws its own value between them; the bar under the switch shows the range. On the card a random setting reads as <b>a–b</b>.</p>
+  <p>Each fragment setting (Arms, Width, Height, Repeats, Distance, Reach, Offset) has a <b>Fixed</b> / <b>Rand</b> switch. Fixed shows one knob. Rand shows <b>Min</b> and <b>Max</b>, and each fragment draws its own value between them; the bar under the switch shows the range. On the card a random setting reads as <b>a–b</b>.</p>
   <h3>On the spectrogram</h3>
   <div class="shot" style="width:84%;margin:1mm auto 2mm"><img src="../media/screenshot-spider.png" alt="The granular spider on the spectrogram"></div>
   <ul>
     <li>The <b>orb</b> is the spider. It roams the top-right corner of the image on its own (where it floats has nothing to do with where it grabs) and pings at each grab.</li>
-    <li>Every area it takes gets a <b>solid box</b>, exactly over that part of the image.</li>
+    <li>Every area it takes gets a <b>solid box</b>, exactly over that part of the image; with Reach up it sits seconds back in the picture.</li>
     <li>Every copy gets a <b>dotted box</b> where it will land, as soon as it is scheduled: it waits off the right edge and scrolls in with the copy.</li>
     <li>A straight line ties each box to the orb, solid or dotted like the box, and another ties each copy back to its source. Lines fade after a few seconds; boxes stay until they scroll off.</li>
     <li>The <b>overlay</b> slider (in the spectrogram header, and at the bottom of both spider modals) sets how strongly all this is drawn (double-click for 100%). <b>Tags</b> (off by default) labels each box: <b>12b E5–G#5</b> is arm b of grab 12 and the notes it covers, <b>12b·2 +5st +250ms</b> its second copy and how far it was shifted and delayed, <b>7a hold C6 −12dB</b> a frozen band's note and level, and <b>lost</b> an arm that found no free slot.</li>
@@ -746,11 +810,13 @@ cargo run --release -p spectromorph_live -- --list</pre>
   <div class="note memo" data-label="TIPS">
     <ul>
       <li>For echoes, use Max, a little blur, and Distance on the beat (250 ms is an eighth note at 120 BPM).</li>
+      <li>Every copy is played as it is drawn: each partial comes back as one clean, phase-locked tone at its level and pitch, whatever the Offset. For copies of close notes (chords, low strings), keep the FFT at 4096.</li>
       <li>For stutters and cut-ups, use Replace, no blur, and random Width and Distance.</li>
       <li>Offset with a few Repeats makes arpeggios out of single hits; Feedback keeps them climbing.</li>
+      <li>Reach with Replace turns the spider into a phrase sampler of the last few seconds: what you played earlier cuts back in over what you play now.</li>
     </ul>
   </div>
-  <div class="pn">18</div>
+  <div class="pn">20</div>
 </section>
 
 <section class="page odd">
@@ -776,7 +842,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <div><img src="fx/auto-freeze-before.png" alt=""><div class="cap">Before: Auto Freeze at its defaults</div></div>
     <div><img src="fx/auto-freeze-after.png" alt=""><div class="cap">After: On, Rate 2 Hz, 1 arm of 120 ms × 6 st, Decay 1.5 s, Roam 0, Diffusion 0, Decay 0.4 s</div></div>
   </div>
-  <div class="pn">19</div>
+  <div class="pn">21</div>
 </section>
 
 <section class="page even" data-anchor="scales">
@@ -804,7 +870,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
       <li>Auto Freeze with Replace and short Decay gives stuttering, held glitches.</li>
     </ul>
   </div>
-  <div class="pn">20</div>
+  <div class="pn">22</div>
 </section>
 <!-- END:modules -->
 
@@ -813,7 +879,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>6 · The effect chain</span></div>
   <div class="tab t6">Chain</div>
   <div class="chap"><div class="num">6</div><div><div class="kicker">The effect chain</div><h1>The image-effect rack</h1></div></div>
-  <p>The Image FX row is a rack: it shows only the effects you've added, in the order they run. The default rack holds the first six effects; Displace, Fold, Dither and Scanlines wait outside it until you add them. An effect outside the rack costs no CPU.</p>
+  <p>The Image FX row is a rack: it shows only the effects you've added, in the order they run. The default rack holds the first six effects; Displace, Fold, Dither, Scanlines, Stack, Stutter, Partials and Kaleidoscope wait outside it until you add them. An effect outside the rack costs no CPU.</p>
   <div class="shot" style="width:86%;margin:1mm auto 4mm"><img src="../media/screenshot-rack.png" alt=""></div>
   <p class="cap" style="margin-top:-3mm">Figure 6-1. The <b>+</b> slot at the end of the rack, with its menu open.</p>
   <div class="grid2">
@@ -837,7 +903,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <div><img src="../media/drums-spectral-chirp.png" alt=""><div class="cap">Spectral Chirp: Displace delays the highs, so every hit sweeps up</div></div>
     <div><img src="../media/synth-wavefolder.png" alt=""><div class="cap">Wavefolder: Fold turns the loudest partials back down</div></div>
   </div>
-  <div class="pn">21</div>
+  <div class="pn">23</div>
 </section>
 
 <!-- ============================== 13: EFFECT CHAIN ============================== -->
@@ -874,7 +940,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
   </ol>
   <p>An effect in the loop acts on the output that becomes the next frame's feedback, so it compounds on every repeat: Pixelate crystallizes the tail, Geometry's warp makes it fan out like a second shimmer, Mirror keeps folding it, Glow keeps blooming it, Dither dissolves it into sparks. An energy guard scales the loop back whenever an effect adds energy, so the <b>Decay</b> time still bounds the tail and nothing runs away.</p>
   <div class="note warn" data-label="NOTE"><p>Effects that boost peaks (Shape's <b>Sharpen</b> and <b>Contrast</b>) compound on every frame inside the loop, so even small amounts quickly narrow the tail to a few partials. Geometry, Pixelate, Posterize, Glow and Dither are the musical ones there. Loading a preset that uses the loop turns <b>Loop FX</b> on automatically.</p></div>
-  <div class="pn">22</div>
+  <div class="pn">24</div>
 </section>
 
 <!-- ============================== 14: PRESETS 1 ============================== -->
@@ -897,7 +963,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td class="n">10</td><td><b>Rising Smoke</b><div class="desc">The tail glides upward at 5 semitones per second</div></td><td class="chain">default</td><td><img src="../media/synth-rising-smoke.png" alt=""></td></tr>
     <tr><td class="n">11</td><td><b>Falling Ghosts</b><div class="desc">The tail sinks while it fades</div></td><td class="chain">default</td><td><img src="../media/synth-falling-ghosts.png" alt=""></td></tr>
   </table>
-  <div class="pn">23</div>
+  <div class="pn">25</div>
 </section>
 
 <!-- ============================== 15: PRESETS 2 ============================== -->
@@ -921,7 +987,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td class="n">23</td><td><b>Underwater Bells</b><div class="desc">The tail wobbles a little more on every repeat</div></td><td class="chain">↺ Geometry, then Glow</td><td><img src="../media/guitar-underwater-bells.png" alt=""></td></tr>
     <tr><td class="n">24</td><td><b>Frozen Drone</b><div class="desc">Three snapshots keep ringing under the live tail</div></td><td class="chain">default</td><td><img src="../media/guitar-frozen.png" alt=""></td></tr>
   </table>
-  <div class="pn">24</div>
+  <div class="pn">26</div>
 </section>
 
 <!-- ============================== PRESETS 3 ============================== -->
@@ -945,7 +1011,45 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td class="n">37</td><td><b>Scale Runner</b><div class="desc">Copies of each hit climb A minor in steps snapped to the scale and tuned onto its notes</div></td><td class="chain">default + Granular</td><td><img src="../media/drums-scale-runner.png" alt=""></td></tr>
   </table>
   <p class="small"><i>default</i> = Edges ▸ Shape ▸ Pixelate ▸ Posterize ▸ Geometry ▸ Glow, the default rack.</p>
-  <div class="pn">25</div>
+  <div class="pn">27</div>
+</section>
+
+<!-- ============================== PRESETS 4 ============================== -->
+<section class="page even">
+  <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>7 · Presets</span></div>
+  <div class="tab t7">Presets</div>
+  <table class="pre">
+    <tr><th style="width:4%">#</th><th style="width:33%">Preset</th><th style="width:22%">Chain</th><th>Spectrogram</th></tr>
+    <tr><td class="n">38</td><td><b>Octave Organ</b><div class="desc">Every note doubled one and two octaves up, quieter each time, slightly detuned</div></td><td class="chain">+ Stack</td><td><img src="../media/synth-octave-organ.png" alt=""></td></tr>
+    <tr><td class="n">39</td><td><b>Glitch Repeat</b><div class="desc">Each slice comes back three times, a fourth higher each time, gated short</div></td><td class="chain">+ Stutter</td><td><img src="../media/drums-glitch-repeat.png" alt=""></td></tr>
+    <tr><td class="n">40</td><td><b>Pure Partials</b><div class="desc">Only the eight strongest partials ring on: a glassy sine chord</div></td><td class="chain">+ Partials</td><td><img src="../media/guitar-pure-partials.png" alt=""></td></tr>
+    <tr><td class="n">41</td><td><b>Kaleido Bells</b><div class="desc">One octave of the sound tiled across the spectrum, mirrored, with a bloom</div></td><td class="chain">Kaleidoscope ▸ Glow</td><td><img src="../media/synth-kaleido-bells.png" alt=""></td></tr>
+  </table>
+  <p class="small"><i>Kaleidoscope ▸ Glow</i> = the default rack with Kaleidoscope placed before Glow.</p>
+  <div class="pn">28</div>
+</section>
+
+<!-- ============================== PRESETS 5 ============================== -->
+<section class="page odd">
+  <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>7 · Presets</span></div>
+  <div class="tab t7">Presets</div>
+  <table class="pre">
+    <tr><th style="width:4%">#</th><th style="width:33%">Preset</th><th style="width:22%">Chain</th><th>Spectrogram</th></tr>
+    <tr><td class="n">42</td><td><b>Memory Lane</b><div class="desc">Blurred fragments of what was played one to three seconds ago drift back under the playing</div></td><td class="chain">default + Granular</td><td><img src="../media/guitar-memory-lane.png" alt=""></td></tr>
+    <tr><td class="n">43</td><td><b>Déjà Vu</b><div class="desc">One long fragment from two to four seconds ago cuts back in twice, in place of what is playing</div></td><td class="chain">default + Granular</td><td><img src="../media/synth-deja-vu.png" alt=""></td></tr>
+    <tr><td class="n">44</td><td><b>Octave Ladder</b><div class="desc">Each hit echoes three times, an octave higher each time</div></td><td class="chain">default + Granular</td><td><img src="../media/drums-octave-ladder.png" alt=""></td></tr>
+    <tr><td class="n">45</td><td><b>Falling Leaves</b><div class="desc">Small fragments fall a minor third at each of five or six softly blurred copies</div></td><td class="chain">default + Granular</td><td><img src="../media/guitar-falling-leaves.png" alt=""></td></tr>
+    <tr><td class="n">46</td><td><b>Grain Cloud</b><div class="desc">Six to eight tiny fragments eight times a second, scattered an octave either way and up to 1.5 s back: a granular cloud</div></td><td class="chain">default + Granular</td><td><img src="../media/synth-grain-cloud.png" alt=""></td></tr>
+    <tr><td class="n">47</td><td><b>Stutter Gun</b><div class="desc">A short slice fired back eight times, 60 ms apart, over what is playing</div></td><td class="chain">default + Granular</td><td><img src="../media/guitar-stutter-gun.png" alt=""></td></tr>
+    <tr><td class="n">48</td><td><b>Endless Sustain</b><div class="desc">Wide bands held for 20 s: every chord piles into a pad</div></td><td class="chain">default + Auto Freeze</td><td><img src="../media/guitar-endless-sustain.png" alt=""></td></tr>
+    <tr><td class="n">49</td><td><b>Glass Shards</b><div class="desc">Slivers one or two semitones tall, held for 2 s, three grabs a second: twinkling partials</div></td><td class="chain">default + Auto Freeze</td><td><img src="../media/synth-glass-shards.png" alt=""></td></tr>
+    <tr><td class="n">50</td><td><b>Ghost Drone</b><div class="desc">A slow, quiet bed of wide bands held for 30 s under the dry sound</div></td><td class="chain">default + Auto Freeze</td><td><img src="../media/guitar-ghost-drone.png" alt=""></td></tr>
+    <tr><td class="n">51</td><td><b>Sample &amp; Hold</b><div class="desc">Bands held for a third of a second, three times a second, in place of the sound: stepped holds</div></td><td class="chain">default + Auto Freeze</td><td><img src="../media/guitar-sample-and-hold.png" alt=""></td></tr>
+    <tr><td class="n">52</td><td><b>Minor Haze</b><div class="desc">Held bands tuned onto A minor and left ringing for 8 s: a haze that stays in key</div></td><td class="chain">default + Auto Freeze</td><td><img src="../media/synth-minor-haze.png" alt=""></td></tr>
+    <tr><td class="n">53</td><td><b>Frozen Stutter</b><div class="desc">Tiny grabs held for an instant, six times a second, in place of the sound</div></td><td class="chain">default + Auto Freeze</td><td><img src="../media/synth-frozen-stutter.png" alt=""></td></tr>
+  </table>
+  <p class="small">Memory Lane, Déjà Vu and Grain Cloud use <b>Reach</b>: their fragments come from seconds ago.</p>
+  <div class="pn">29</div>
 </section>
 
 <!-- ============================== 16: USER PRESETS ============================== -->
@@ -967,7 +1071,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td class="n">Linux</td><td><code>~/.config/spectromorph/presets</code></td></tr>
   </table>
   <h3>The file format</h3>
-  <p>A preset is a small JSON file that stores every parameter by its ID (see the parameter list on page <span data-ref="params">30</span>), the blend mode, the FFT size, and the effect rack as readable names.</p>
+  <p>A preset is a small JSON file that stores every parameter by its ID (see the parameter list on page <span data-ref="params">34</span>), the blend mode, the FFT size, and the effect rack as readable names.</p>
 <pre>{
   "name": "8-bit Ghost",
   "blend": "max",
@@ -981,14 +1085,14 @@ cargo run --release -p spectromorph_live -- --list</pre>
   }
 }</pre>
   <ul>
-    <li>Unit names in <code>chain</code>: <code>edges</code>, <code>shape</code>, <code>pixelate</code>, <code>posterize</code>, <code>geometry</code>, <code>glow</code>, <code>displace</code>, <code>fold</code>, <code>dither</code>, <code>scanlines</code>. <code>order</code> lists the rack: effects not listed are out of it, so presets from before the rack, which list the first six, load unchanged.</li>
+    <li>Unit names in <code>chain</code>: <code>edges</code>, <code>shape</code>, <code>pixelate</code>, <code>posterize</code>, <code>geometry</code>, <code>glow</code>, <code>displace</code>, <code>fold</code>, <code>dither</code>, <code>scanlines</code>, <code>stack</code>, <code>stutter</code>, <code>partials</code>, <code>kaleidoscope</code>. <code>order</code> lists the rack: effects not listed are out of it, so presets from before the rack, which list the first six, load unchanged.</li>
     <li>Unknown IDs and names are ignored, missing ones use their default, and out-of-range values are clamped. Old presets keep loading as parameters are added.</li>
   </ul>
   <div class="gallery" style="margin-top:4mm">
     <div><img src="../media/screenshot-neon.png" alt=""><div class="cap">Neon Outline: Edges moved before Glow</div></div>
     <div><img src="../media/screenshot-choir.png" alt=""><div class="cap">Halo Choir: Glow inside the feedback loop</div></div>
   </div>
-  <div class="pn">26</div>
+  <div class="pn">30</div>
 </section>
 
 <!-- ============================== 17: DAW + MIDI ============================== -->
@@ -1019,7 +1123,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td class="n">Transmitted</td><td>×</td><td>Spectromorph sends no MIDI</td></tr>
   </table>
   <p class="small">○ : Yes &nbsp;&nbsp; × : No. MIDI applies to the plug-in only; the live app is controlled from its window.</p>
-  <div class="pn">27</div>
+  <div class="pn">31</div>
 </section>
 
 <!-- ============================== 18: LATENCY ============================== -->
@@ -1029,7 +1133,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
   <h2 style="margin-top:0">Latency and Pre-delay</h2>
   <p>The dry signal goes straight to the output. The wet signal's delay is the <b>Pre-delay</b> knob, and Spectromorph picks the window mode that fits it.</p>
   <ul>
-    <li><b>Pre-delay at least one FFT window long</b> (for example 21 ms at FFT 1024, 48 kHz): classic symmetric windows. This is the most efficient mode.</li>
+    <li><b>Pre-delay at least one FFT window long</b> (for example 21 ms at FFT 1024, 48 kHz; the default 95 ms covers FFT 4096 at 44.1 and 48 kHz): classic symmetric windows. This is the most efficient mode.</li>
     <li><b>Shorter Pre-delay</b>: low-delay asymmetric windows (after Mauler and Martin). A long analysis window keeps the full frequency resolution, while a short synthesis window brings the delay down. The shortest is 64 samples, about 1.3 ms at 48 kHz.</li>
     <li>A delay line pads the rest to the exact value. Moving the knob glides the delay like tape; crossing a window boundary ducks the wet signal for 10 ms, so it never clicks.</li>
   </ul>
@@ -1041,7 +1145,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td class="n">Low-delay, 1.3 ms</td><td>—</td><td>0.79 ms</td><td>1.6 ms</td></tr>
   </table>
   <p class="small">All effects on except freeze. The real-time budget for 512 samples at 48 kHz is 10.7 ms.</p>
-  <div class="note memo" data-label="TIP"><p>For the lowest CPU use, keep Pre-delay at 25 ms or more. For playing live with no audible gap between dry and wet, the default 3 ms is a good balance.</p></div>
+  <div class="note memo" data-label="TIP"><p>For the lowest CPU use, keep Pre-delay at 25 ms or more. The default 95 ms suits a hall, which needs a long window to keep pitches exact and has a natural gap before the reverb anyway. For playing live with no audible gap between dry and wet, use 3 ms at FFT 1024, the base of most factory presets.</p></div>
 
   <h2>Live app latency</h2>
   <p>The footer adds up the device side as <code>dry ≈ in + buffer + out</code>, and shows the wet delay, DSP load, a glitch counter and clock drift between the two devices.</p>
@@ -1049,7 +1153,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <div><img src="../media/screenshot-pixel.png" alt=""><div class="cap">8-bit Ghost on a drum loop, Aurora palette</div></div>
     <div><img src="../media/screenshot-smoke.png" alt=""><div class="cap">Rising Smoke with one snapshot, Ember palette</div></div>
   </div>
-  <div class="pn">28</div>
+  <div class="pn">32</div>
 </section>
 
 <!-- ============================== 19: TROUBLESHOOTING + SPECS ============================== -->
@@ -1062,7 +1166,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td class="n">Ableton doesn't list the plug-in</td><td>Turn on <b>Use VST3 Plug-In User Folder</b> and <b>Rescan</b>. Live doesn't load CLAP.</td></tr>
     <tr><td class="n">No plug-in in Logic or GarageBand</td><td>They need Audio Units, which aren't available yet.</td></tr>
     <tr><td class="n">The track keeps sounding after the clip ends</td><td>A snapshot is held. Press <b>Clear all</b> or send MIDI note 0.</td></tr>
-    <tr><td class="n">The tail gets louder and louder</td><td><b>Blend</b> is on <b>Sum</b> with a long <b>Decay</b>. Switch to <b>Max</b> or lower <b>Mix</b>.</td></tr>
+    <tr><td class="n">The tail gets louder and louder</td><td><b>Blend</b> is on <b>Sum</b> (the default) with a long <b>Decay</b>. Lower <b>Mix</b>, or switch to <b>Max</b>.</td></tr>
     <tr><td class="n">An image effect does nothing</td><td>Its ⏻ is off (the card is dimmed), or its main knob is at the default (off) value.</td></tr>
     <tr><td class="n">An effect is missing from the row</td><td>It isn't in the rack. Add it with <b>+</b> at the end of the Image FX row.</td></tr>
     <tr><td class="n">The tail collapses to a few tones</td><td>Shape is inside the loop. Move it back to the Image FX row.</td></tr>
@@ -1082,12 +1186,12 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td class="n">Snapshots</td><td>Up to 8 held layers, each muted or released on its own</td></tr>
     <tr><td class="n">Image effects</td><td>10 (6 in the default rack, 4 to add), reorderable, each switchable and placeable in the loop</td></tr>
     <tr><td class="n">Parameters</td><td>59 continuous + Input, FFT size, Blend, Bypass, Snapshot, Clear</td></tr>
-    <tr><td class="n">Presets</td><td>37 factory, unlimited user presets (JSON)</td></tr>
+    <tr><td class="n">Presets</td><td>53 factory, unlimited user presets (JSON)</td></tr>
     <tr><td class="n">MIDI</td><td>Note on: snapshot; note 0: release all</td></tr>
     <tr><td class="n">Window</td><td>1200 × 760 points</td></tr>
     <tr><td class="n">License</td><td>MIT</td></tr>
   </table>
-  <div class="pn">29</div>
+  <div class="pn">33</div>
 </section>
 
 <!-- ============================== 20: PARAMETER LIST ============================== -->
@@ -1103,7 +1207,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td></td><td>Shimmer</td><td class="r">shimmer</td><td>0–100%</td><td>0%</td><td>linear</td></tr>
     <tr><td class="n">Time blur</td><td>Decay (RT60)</td><td class="r">decay</td><td>0.1–30 s</td><td>3 s</td><td>log</td></tr>
     <tr><td></td><td>Damping</td><td class="r">damping</td><td>0–100%</td><td>30%</td><td>linear</td></tr>
-    <tr><td></td><td>Diffusion</td><td class="r">diffusion</td><td>0–100%</td><td>100%</td><td>linear</td></tr>
+    <tr><td></td><td>Diffusion</td><td class="r">diffusion</td><td>0–100%</td><td>35%</td><td>linear</td></tr>
     <tr><td class="n">Freeze</td><td>Max</td><td class="r">snap_max</td><td>1–8</td><td>4</td><td>integer</td></tr>
     <tr><td></td><td>Level</td><td class="r">snap_level</td><td>−30 to +6 dB</td><td>−3 dB</td><td>linear</td></tr>
     <tr><td></td><td>Release</td><td class="r">snap_release</td><td>0.1–20 s</td><td>3 s</td><td>log</td></tr>
@@ -1122,7 +1226,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td></td><td>Threshold</td><td class="r">glow_thr</td><td>−80 to 0 dB</td><td>−30 dB</td><td>linear</td></tr>
     <tr><td></td><td>Size</td><td class="r">glow_size</td><td>0–100%</td><td>30%</td><td>linear</td></tr>
   </table>
-  <div class="pn">30</div>
+  <div class="pn">34</div>
 </section>
 
 <!-- ============================== PARAMETER LIST 2 ============================== -->
@@ -1145,15 +1249,30 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td></td><td>Lines</td><td class="r">scan_lines</td><td>1–24 /oct</td><td>6 /oct</td><td>linear</td></tr>
     <tr><td></td><td>Width</td><td class="r">scan_width</td><td>0–100%</td><td>50%</td><td>linear</td></tr>
     <tr><td></td><td>Scroll</td><td class="r">scan_rate</td><td>−4 to +4 Hz</td><td>0 Hz</td><td>linear</td></tr>
+    <tr><td class="n">Stack</td><td>Copies</td><td class="r">stack_copies</td><td>0–4</td><td>0</td><td>integer</td></tr>
+    <tr><td></td><td>Interval</td><td class="r">stack_interval</td><td>−24 to +24 st</td><td>+12 st</td><td>integer</td></tr>
+    <tr><td></td><td>Falloff</td><td class="r">stack_falloff</td><td>−24 to 0 dB</td><td>−6 dB</td><td>linear</td></tr>
+    <tr><td></td><td>Detune</td><td class="r">stack_detune</td><td>0–50 ct</td><td>0 ct</td><td>linear</td></tr>
+    <tr><td class="n">Stutter</td><td>Length</td><td class="r">stut_len</td><td>30–500 ms</td><td>125 ms</td><td>log</td></tr>
+    <tr><td></td><td>Repeats</td><td class="r">stut_repeats</td><td>0–8</td><td>0</td><td>integer</td></tr>
+    <tr><td></td><td>Pitch step</td><td class="r">stut_step</td><td>−12 to +12 st</td><td>0 st</td><td>integer</td></tr>
+    <tr><td></td><td>Gate</td><td class="r">stut_gate</td><td>10–100%</td><td>100%</td><td>linear</td></tr>
+    <tr><td class="n">Partials</td><td>Count</td><td class="r">part_count</td><td>0–64</td><td>0</td><td>integer</td></tr>
+    <tr><td></td><td>Balance</td><td class="r">part_balance</td><td>−1 to +1</td><td>+1</td><td>linear</td></tr>
+    <tr><td></td><td>Smooth</td><td class="r">part_smooth</td><td>0–100%</td><td>30%</td><td>linear</td></tr>
+    <tr><td class="n">Kaleidoscope</td><td>Mix</td><td class="r">kal_mix</td><td>0–100%</td><td>0%</td><td>linear</td></tr>
+    <tr><td></td><td>Center</td><td class="r">kal_center</td><td>100 Hz–4 kHz</td><td>500 Hz</td><td>log</td></tr>
+    <tr><td></td><td>Width</td><td class="r">kal_width</td><td>0.25–2 oct</td><td>1 oct</td><td>linear</td></tr>
+    <tr><td></td><td>Mirror</td><td class="r">kal_mirror</td><td>Off / On</td><td>On</td><td>switch</td></tr>
     <tr><td class="n">Output</td><td>Mix</td><td class="r">mix</td><td>0–100%</td><td>50%</td><td>linear</td></tr>
     <tr><td></td><td>Output</td><td class="r">gain</td><td>−30 to +12 dB</td><td>0 dB</td><td>linear</td></tr>
-    <tr><td></td><td>Pre-delay</td><td class="r">predelay</td><td>1–500 ms</td><td>3 ms</td><td>log</td></tr>
-    <tr><td class="n">Header</td><td>FFT size</td><td class="r">fft</td><td>512 / 1024 / 2048 / 4096</td><td>1024</td><td>choice</td></tr>
-    <tr><td></td><td>Blend</td><td class="r">blend</td><td>Max / Sum</td><td>Max</td><td>choice</td></tr>
+    <tr><td></td><td>Pre-delay</td><td class="r">predelay</td><td>1–500 ms</td><td>95 ms</td><td>log</td></tr>
+    <tr><td class="n">Header</td><td>FFT size</td><td class="r">fft</td><td>512 / 1024 / 2048 / 4096</td><td>4096</td><td>choice</td></tr>
+    <tr><td></td><td>Blend</td><td class="r">blend</td><td>Max / Sum</td><td>Sum</td><td>choice</td></tr>
     <tr><td class="n">Input strip</td><td>Input</td><td class="r">—</td><td>Stereo / L / R / Sum</td><td>Stereo</td><td>choice</td></tr>
     <tr><td class="n">Host only</td><td>Bypass, Snapshot, Clear snapshots</td><td class="r">—</td><td>on / off</td><td>off</td><td>trigger</td></tr>
   </table>
-  <div class="pn">31</div>
+  <div class="pn">35</div>
 </section>
 
 <section class="page even">
@@ -1174,13 +1293,14 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td></td><td>Height min, max</td><td class="r">gr_height_min, gr_height_max</td><td>1–24 st</td><td>6 st</td><td>linear</td></tr>
     <tr><td></td><td>Repeats min, max</td><td class="r">gr_repeats_min, gr_repeats_max</td><td>1–8</td><td>3</td><td>integer</td></tr>
     <tr><td></td><td>Distance min, max</td><td class="r">gr_dist_min, gr_dist_max</td><td>20–2000 ms</td><td>250 ms</td><td>log</td></tr>
+    <tr><td></td><td>Reach min, max</td><td class="r">gr_reach_min, gr_reach_max</td><td>0–4000 ms</td><td>0 ms</td><td>linear</td></tr>
     <tr><td></td><td>Offset min, max</td><td class="r">gr_offset_min, gr_offset_max</td><td>−24 to +24 st</td><td>0 st</td><td>linear</td></tr>
     <tr><td></td><td>Blur time</td><td class="r">gr_blur_t</td><td>0–100%</td><td>0%</td><td>linear</td></tr>
     <tr><td></td><td>Blur freq</td><td class="r">gr_blur_f</td><td>0–100%</td><td>0%</td><td>linear</td></tr>
     <tr><td></td><td>Snap offsets</td><td class="r">gr_snap</td><td>Off / On</td><td>Off</td><td>choice</td></tr>
     <tr><td></td><td>Tune</td><td class="r">gr_tune</td><td>0–100%</td><td>0%</td><td>linear</td></tr>
   </table>
-  <div class="pn">32</div>
+  <div class="pn">36</div>
 </section>
 
 <section class="page odd">
@@ -1204,7 +1324,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td class="n">Scale</td><td>Root</td><td class="r">sc_root</td><td>C … B</td><td>C</td><td>choice</td></tr>
     <tr><td></td><td>Scale</td><td class="r">sc_scale</td><td>12 scales</td><td>Major</td><td>choice</td></tr>
   </table>
-  <div class="pn">33</div>
+  <div class="pn">37</div>
 </section>
 
 <!-- ============================== BACK COVER ============================== -->

@@ -89,6 +89,36 @@ pub struct Uniforms {
     pub scan_width: f32,
     /// Scanline scroll speed in stripes per second (+ = up).
     pub scan_rate: f32,
+    /// Stack: number of pitched copies (0 = off, up to 4).
+    pub stack_copies: f32,
+    /// Stack: interval between copies, in semitones (negative = below).
+    pub stack_interval: f32,
+    /// Stack: level change per copy, in dB.
+    pub stack_falloff_db: f32,
+    /// Stack: detune of each copy, alternating ±, in cents.
+    pub stack_detune: f32,
+    /// Stutter: slice length in ms.
+    pub stut_len_ms: f32,
+    /// Stutter: repeats after each live slice (0 = off).
+    pub stut_repeats: f32,
+    /// Stutter: pitch step per repeat, in semitones.
+    pub stut_step: f32,
+    /// Stutter: fraction of each repeat that sounds (0.1..1).
+    pub stut_gate: f32,
+    /// Partials: how many of the loudest peaks count as tonal (0 = off).
+    pub part_count: f32,
+    /// Partials: −1 noise only, 0 both (unchanged), +1 partials only.
+    pub part_balance: f32,
+    /// Partials: how long a chosen partial is held (0..1).
+    pub part_smooth: f32,
+    /// Kaleidoscope: how much of the tiled image is blended in (0 = off).
+    pub kal_mix: f32,
+    /// Kaleidoscope: the centre of the tiled band, in Hz.
+    pub kal_center_hz: f32,
+    /// Kaleidoscope: tile width, in octaves.
+    pub kal_width: f32,
+    /// Kaleidoscope: 1 = every other tile mirrored.
+    pub kal_mirror: f32,
     /// The post-unit rack: which units run, their order, which are off, and which run inside the loop.
     pub chain: ChainOrder,
     /// The granular spider (see [`crate::spider`]).
@@ -137,6 +167,8 @@ pub struct SpiderParams {
     pub dist_ms: (f32, f32),
     /// Pitch offset added per placement, semitones.
     pub offset_st: (f32, f32),
+    /// How far before the grab a fragment is taken from, ms (granular only; 0 = what just played).
+    pub reach_ms: (f32, f32),
     /// Blur of the placed fragment along time and frequency (0 = placed as is).
     pub blur_time: f32,
     pub blur_freq: f32,
@@ -168,6 +200,7 @@ impl Default for SpiderParams {
             width_ms: (60.0, 60.0),
             height_st: (6.0, 6.0),
             repeats: (3.0, 3.0),
+            reach_ms: (0.0, 0.0),
             dist_ms: (250.0, 250.0),
             offset_st: (0.0, 0.0),
             blur_time: 0.0,
@@ -188,7 +221,7 @@ impl Default for Uniforms {
             smear: 0.0,
             glide: 0.0,
             shimmer: 0.0,
-            blend: BlendMode::Max,
+            blend: BlendMode::Sum,
             snapshot_max: 4.0,
             snapshot_level_db: -3.0,
             snapshot_release: 3.0,
@@ -219,6 +252,21 @@ impl Default for Uniforms {
             scan_lines: 6.0,
             scan_width: 0.5,
             scan_rate: 0.0,
+            stack_copies: 0.0,
+            stack_interval: 12.0,
+            stack_falloff_db: -6.0,
+            stack_detune: 0.0,
+            stut_len_ms: 125.0,
+            stut_repeats: 0.0,
+            stut_step: 0.0,
+            stut_gate: 1.0,
+            part_count: 0.0,
+            part_balance: 1.0,
+            part_smooth: 0.3,
+            kal_mix: 0.0,
+            kal_center_hz: 500.0,
+            kal_width: 1.0,
+            kal_mirror: 1.0,
             chain: ChainOrder::default(),
             spider: SpiderParams::default(),
             freezer: SpiderParams::freezer(),
@@ -251,6 +299,10 @@ pub struct FrameCtx<'a> {
     /// (see `Stft::incoherent_scale`), already raised to the power of `diffusion`.
     /// Apply it to output-side random-phase magnitudes only, never to loop state.
     pub noise_gain: f32,
+    /// Where in the frame the windows centre the sound, in samples (see
+    /// `WindowMode::centre`). A sine's bins differ in phase by `TAU·centre/fft_size`
+    /// per bin across its main lobe.
+    pub window_centre: usize,
     pub frame_index: u64,
     pub uniforms: &'a Uniforms,
 }

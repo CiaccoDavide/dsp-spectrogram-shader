@@ -1,6 +1,6 @@
 //! State shared between the UI and the audio threads, using only atomics (lock-free).
 
-use spectral_core::{BlendMode, ChainOrder, Uniforms};
+use spectral_core::{BlendMode, ChainCell, ChainOrder, Uniforms};
 use spectromorph::presets::Preset;
 use spectromorph::specs::{self, P, SPECS};
 use spectromorph::{InputMode, Settings, Triggers};
@@ -29,8 +29,8 @@ pub struct Shared {
     pub fft_index: AtomicUsize,
     /// `InputMode` as an index.
     pub input_mode: AtomicUsize,
-    /// The image-effect order, packed ([`ChainOrder::pack`]).
-    pub chain: AtomicU64,
+    /// The image-effect order.
+    pub chain: ChainCell,
     pub ui_open: AtomicBool,
     /// Target fill of the elastic buffer, set from the UI.
     pub buffer_ms: AtomicF32,
@@ -51,11 +51,11 @@ impl Default for Shared {
     fn default() -> Self {
         Self {
             values: SPECS.iter().map(|s| AtomicF32::new(s.default)).collect(),
-            blend_sum: AtomicBool::new(false),
+            blend_sum: AtomicBool::new(true),
             triggers: Arc::new(Triggers::default()),
-            fft_index: AtomicUsize::new(1),
+            fft_index: AtomicUsize::new(3),
             input_mode: AtomicUsize::new(0),
-            chain: AtomicU64::new(ChainOrder::default().pack()),
+            chain: ChainCell::default(),
             ui_open: AtomicBool::new(true),
             buffer_ms: AtomicF32::new(20.0),
             input_latency_ms: AtomicF32::new(0.0),
@@ -96,11 +96,11 @@ impl Shared {
         }
         self.blend_sum.store(p.blend_sum, Relaxed);
         self.fft_index.store(p.fft_index, Relaxed);
-        self.chain.store(p.chain.pack(), Relaxed);
+        self.chain.store(p.chain);
     }
 
     pub fn chain(&self) -> ChainOrder {
-        ChainOrder::unpack(self.chain.load(Relaxed))
+        self.chain.load()
     }
 
     /// The current sound.

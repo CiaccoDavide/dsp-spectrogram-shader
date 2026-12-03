@@ -111,8 +111,9 @@ fn energy_adding_units_in_the_loop_keep_the_decay_rate() {
     }
     let (looped, _) = run(&Uniforms { chain: c, ..base }, &s);
     let (p, l) = (per_second_db(&plain), per_second_db(&looped));
-    // the RT60 (60 dB in 2 s) still governs: seconds 1 -> 3 lose at least as much as without the units
-    assert!(l[1] - l[3] >= p[1] - p[3] - 1.0, "plain {p:?}, looped {l:?}");
+    // the RT60 (60 dB in 2 s) still governs: seconds 1 -> 3 lose about 60 dB with or without the units
+    assert!((p[1] - p[3] - 60.0).abs() < 2.0, "plain {p:?}");
+    assert!(l[1] - l[3] >= 58.0, "plain {p:?}, looped {l:?}");
 }
 
 #[test]

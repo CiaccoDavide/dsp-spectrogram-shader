@@ -12,6 +12,10 @@
   {"name": "fold", "card": "Fold", "after": "Fold 3×, Shape 100% (saw), Floor −60 dB, Decay 1 s", "dry_before": false},
   {"name": "dither", "card": "Dither", "after": "Dither 100%, 2 levels, Decay 1 s", "dry_before": false},
   {"name": "scanlines", "card": "Scanlines", "after": "Depth 100%, 1.5 lines/oct, Width 30%, Scroll +0.5 Hz, Decay 2 s", "dry_before": false},
+  {"name": "stack", "card": "Stack", "after": "3 copies, +12 st, −6 dB each, Decay 1.5 s", "dry_before": false},
+  {"name": "stutter", "card": "Stutter", "after": "Length 333 ms × 2 repeats, +5 st per repeat, Decay 0.4 s", "dry_before": false},
+  {"name": "partials", "card": "Partials", "after": "Count 8, Balance +1 (partials only), Smooth 30%, Decay 1.5 s", "dry_before": false},
+  {"name": "kaleidoscope", "card": "Kaleidoscope", "after": "Mix 80%, Center 500 Hz, Width 1 oct, Mirror on, Decay 1.5 s", "dry_before": false},
   {"name": "granular", "card": "Granular", "after": "On, Rate 2 Hz, 1 arm of 300 ms × 12 st, ×3 every 100 ms, +5 st per repeat, Roam 0, Decay 0.4 s", "dry_before": false},
   {"name": "auto-freeze", "card": "Auto Freeze", "after": "On, Rate 2 Hz, 1 arm of 120 ms × 6 st, Decay 1.5 s, Roam 0, Diffusion 0, Decay 0.4 s", "dry_before": false},
   {"name": "output", "card": "Output", "after": "Mix 50%, Pre-delay 150 ms", "dry_before": false}

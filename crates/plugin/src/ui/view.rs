@@ -162,6 +162,9 @@ pub struct SpectrogramView {
     pub overlay: f32,
     /// Tag the spiders' boxes (notes, offsets, delays).
     pub tags: bool,
+    /// How many columns the wet picture waits so it scrolls with what you hear: a column
+    /// is computed one wet delay (the Pre-delay) before its sound comes out.
+    lag: f32,
 }
 
 impl Default for SpectrogramView {
@@ -179,6 +182,7 @@ impl Default for SpectrogramView {
             col_no: 0,
             overlay: 1.0,
             tags: false,
+            lag: 0.0,
         }
     }
 }
@@ -273,8 +277,8 @@ fn track(dets: &mut Vec<Det>, t: &SpiderTrace, col_no: u64, freeze: bool) {
     let col = COLUMN_SECONDS as f64;
     for a in &t.arms[..t.arm_count as usize] {
         if a.captured && !dets.iter().any(|d| d.kind == DetKind::Source && d.id == a.id) {
-            // the area ends where the grab happened, `age_s` before this column's end
-            let end = col_no as f64 - a.age_s as f64 / col;
+            // the area ends `reach_s` before the grab, which was `age_s` before this column's end
+            let end = col_no as f64 - (a.age_s + a.reach_s) as f64 / col;
             if col_no as f64 - end >= HISTORY as f64 {
                 // already off screen (the arm stays in the trace until the next grab)
                 continue;
@@ -341,6 +345,13 @@ impl SpectrogramView {
         self.head = (self.head + 1) % HISTORY;
     }
 
+    /// The wet delay in ms: the hero then shows each column when you hear it. The lag
+    /// glides toward a new delay, so turning Pre-delay doesn't jump the picture.
+    pub fn set_wet_delay(&mut self, ms: f32) {
+        let target = (ms / 1000.0 / COLUMN_SECONDS).clamp(0.0, HISTORY as f32 / 2.0);
+        self.lag = if (target - self.lag).abs() < 0.05 { target } else { self.lag + (target - self.lag) * 0.2 };
+    }
+
     pub fn palette(&self) -> Palette {
         self.palette
     }
@@ -382,7 +393,7 @@ impl SpectrogramView {
     pub fn paint_hero(&mut self, ui: &egui::Ui, rect: Rect, gutter_right: f32) {
         let ctx = ui.ctx().clone();
         let tex = self.output.render(self.head, &self.lut, &ctx, "spectro-out");
-        self.paint_image(ui, rect, tex);
+        self.paint_image(ui, rect, tex, self.lag);
         let p = ui.painter();
         for (hz, label, line) in FREQ_LABELS {
             let y = rect.bottom() - freq_to_y(hz) * rect.height();
@@ -399,9 +410,10 @@ impl SpectrogramView {
         let fy = (rect.bottom() - pos.y) / rect.height();
         let fx = (pos.x - rect.left()) / rect.width();
         self.hover_y = Some(fy);
-        let col = (self.head + ((fx * HISTORY as f32) as usize).min(HISTORY - 1)) % HISTORY;
+        // the picture is shifted right by the lag, so the column under the pointer is older
+        let x = fx * HISTORY as f32 - self.lag;
         let row = ((fy * ROWS as f32) as usize).min(ROWS - 1);
-        let db = self.output.hist[col * ROWS + row];
+        let db = if x < 0.0 { DB_FLOOR } else { self.output.hist[(self.head + (x as usize).min(HISTORY - 1)) % HISTORY * ROWS + row] };
         p.line_segment([pos2(rect.left(), pos.y), pos2(rect.right(), pos.y)], Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.22)));
         p.line_segment([pos2(pos.x, rect.top()), pos2(pos.x, rect.bottom())], Stroke::new(1.0_f32, alpha(Color32::WHITE, 0.10)));
         let text = format!("{}   {:.0} dB", format_hz(y_to_freq(fy)), db.max(DB_FLOOR));
@@ -439,7 +451,9 @@ impl SpectrogramView {
         let c = if which == 0 { theme::SPIDER } else { theme::FREEZER };
         let ink = |a: f32| alpha(c, a * k);
         let col_w = rect.width() / HISTORY as f32;
-        let x_of = |edge: f64| rect.right() - (self.col_no as f64 - edge) as f32 * col_w;
+        // shifted right by the lag, like the image: what was just computed is not heard yet
+        let now_col = self.col_no as f64 - self.lag as f64;
+        let x_of = |edge: f64| rect.right() - (now_col - edge) as f32 * col_w;
         let y_of = |hz: f32| rect.bottom() - freq_to_y(hz).clamp(-0.05, 1.05) * rect.height();
         let orb = hover(rect, which, time);
         let font = theme::mono(8.0);
@@ -454,7 +468,7 @@ impl SpectrogramView {
             let age = (self.col_no as f64 - d.born as f64) as f32 * COLUMN_SECONDS;
             let fade = 1.0 - (self.col_no as f64 - d.end) as f32 / HISTORY as f32;
             // the lock-on flash comes as the box enters the image, not when it was scheduled
-            let shown = (self.col_no as f64 - (d.born as f64).max(d.end - d.cols as f64)) as f32 * COLUMN_SECONDS;
+            let shown = (now_col - (d.born as f64).max(d.end - d.cols as f64)) as f32 * COLUMN_SECONDS;
             let lock = if (0.0..LOCK_SECONDS).contains(&shown) { 2.0 } else { 1.0 };
             let a = ((0.25 + 0.75 * fade.clamp(0.0, 1.0).powf(1.5)) * 0.6 * lock).min(1.0) * if d.lost { 0.45 } else { 1.0 };
             let dotted = d.kind == DetKind::Replica;
@@ -470,8 +484,8 @@ impl SpectrogramView {
             boxes.push((r, dotted, a, d.tag(&self.dets[which]), d.kind == DetKind::Source));
         }
         for h in &now.held[..now.held_count as usize] {
-            let x0 = rect.right() - h.age_s / COLUMN_SECONDS * col_w;
-            let r = Rect::from_min_max(pos2(x0, y_of(h.hz_hi)), pos2(rect.right(), y_of(h.hz_lo)));
+            let x0 = rect.right() - (h.age_s / COLUMN_SECONDS - self.lag) * col_w;
+            let r = Rect::from_min_max(pos2(x0, y_of(h.hz_hi)), pos2(rect.right() + self.lag * col_w, y_of(h.hz_lo)));
             let g = h.gain.clamp(0.0, 1.0).sqrt();
             let db = 20.0 * h.gain.max(1e-6).log10();
             lines.push((r, true, 0.45 * g));
@@ -552,7 +566,8 @@ impl SpectrogramView {
     pub fn paint_input(&mut self, ui: &egui::Ui, rect: Rect) {
         let ctx = ui.ctx().clone();
         let tex = self.input.render(self.head, &self.lut, &ctx, "spectro-in");
-        self.paint_image(ui, rect, tex);
+        // the dry input is heard at once
+        self.paint_image(ui, rect, tex, 0.0);
         let p = ui.painter();
         let t = p.layout_job(theme::spaced("input", 8.5, alpha(Color32::WHITE, 0.5), 2.0));
         p.galley(pos2(rect.left() + 10.0, rect.top() + 8.0), t, Color32::WHITE);
@@ -630,11 +645,18 @@ impl SpectrogramView {
         rects
     }
 
-    fn paint_image(&self, ui: &egui::Ui, rect: Rect, tex: egui::TextureId) {
+    /// The image, shifted right by `lag` columns: the newest columns wait off the right
+    /// edge, and the strip they leave on the left is empty.
+    fn paint_image(&self, ui: &egui::Ui, rect: Rect, tex: egui::TextureId, lag: f32) {
         let p = ui.painter();
         let r = CornerRadius::same(6);
-        let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
-        p.add(RectShape::filled(rect, r, Color32::WHITE).with_texture(tex, uv));
+        let frac = (lag / HISTORY as f32).clamp(0.0, 0.5);
+        let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0 - frac, 1.0));
+        if frac > 0.0 {
+            p.rect_filled(rect, r, self.lut[0]);
+        }
+        let shown = Rect::from_min_max(pos2(rect.left() + frac * rect.width(), rect.top()), rect.max);
+        p.add(RectShape::filled(shown, r, Color32::WHITE).with_texture(tex, uv));
         // the "now" edge on the right, where new columns appear
         let glow = self.accent();
         let x = rect.right() - 1.5;
@@ -685,6 +707,18 @@ mod tests {
     }
 
     #[test]
+    fn the_wet_picture_waits_for_the_wet_delay() {
+        let mut v = SpectrogramView::default();
+        for _ in 0..60 {
+            v.set_wet_delay(95.0);
+        }
+        assert!((v.lag - 9.5).abs() < 1e-3, "95 ms is 9.5 columns, got {}", v.lag);
+        // a change glides rather than jumps
+        v.set_wet_delay(500.0);
+        assert!(v.lag > 9.5 && v.lag < 50.0, "{}", v.lag);
+    }
+
+    #[test]
     fn frequency_axis_inverts() {
         for hz in [50.0, 440.0, 1000.0, 12_000.0] {
             assert!((y_to_freq(freq_to_y(hz)) / hz - 1.0).abs() < 1e-4);
@@ -721,7 +755,7 @@ mod detection_tests {
         }
         // an area taken 50 ms before this column's end, 100 ms wide; a copy 2 st up, starting here after a 20 ms margin
         col.spider.arm_count = 1;
-        col.spider.arms[0] = ArmTrace { active: true, captured: true, id: 9, hz_lo: 900.0, hz_hi: 1100.0, age_s: 0.05, width_s: 0.1 };
+        col.spider.arms[0] = ArmTrace { active: true, captured: true, id: 9, hz_lo: 900.0, hz_hi: 1100.0, age_s: 0.05, width_s: 0.1, reach_s: 0.0 };
         col.spider.placed_count = 1;
         col.spider.placed[0] = PlaceTrace { hz_lo: 1010.0, hz_hi: 1235.0, width_s: 0.1, lead_s: 0.02, id: 9, rep: 1, shift_st: 2.0 };
         v.push(&col);

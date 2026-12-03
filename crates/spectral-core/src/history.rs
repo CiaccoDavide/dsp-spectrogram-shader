@@ -61,6 +61,12 @@ impl History {
         &self.cur_adv
     }
 
+    /// Keep the phase tracking in step without recording a column, so recording can
+    /// pause (Stutter's replays) and resume without a bad advance.
+    pub fn skip(&mut self, phase: &[f32]) {
+        self.prev_phase.copy_from_slice(&phase[..self.bins]);
+    }
+
     /// Measure each bin's phase advance from `phase`, then record `mag` on the time grid.
     pub fn push(&mut self, ctx: &FrameCtx, mag: &[f32], phase: &[f32]) {
         let bin_advance = TAU * ctx.hop as f32 / ctx.fft_size as f32;

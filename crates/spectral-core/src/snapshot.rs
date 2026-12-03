@@ -12,7 +12,7 @@
 
 use crate::frame::{wrap_phase, SpectralFrame};
 use crate::kernel::FrameCtx;
-use crate::kernels::phase::Diffuse;
+use crate::kernels::phase::{lock_regions, Diffuse, LOCK_RADIUS};
 use crate::kernels::resize_zeroed;
 use realfft::num_complex::Complex32;
 use std::f32::consts::TAU;
@@ -42,8 +42,10 @@ struct Slot {
     mag: Vec<f32>,
     advance: Vec<f32>,
     phase: Vec<f32>,
-    /// Each bin's slow pitch drift (Diffusion), radians per frame.
+    /// Each partial's slow pitch drift (Diffusion), radians per frame, kept at its peak bin.
     drift: Vec<f32>,
+    /// The peak each bin follows, so a partial's bins stay one sine (phase locking).
+    peak_of: Vec<u32>,
     gain: f32,
     /// Held: true from capture until released.
     held: bool,
@@ -95,6 +97,7 @@ impl SnapshotBank {
             resize_zeroed(&mut s.advance, bins);
             resize_zeroed(&mut s.phase, bins);
             resize_zeroed(&mut s.drift, bins);
+            s.peak_of.resize(bins, 0);
             s.gain = 0.0;
             s.held = false;
             s.muted = false;
@@ -107,8 +110,12 @@ impl SnapshotBank {
 
     /// The STFT changed window mode: rescale phase advances and magnitudes so
     /// held snapshots keep their pitch and level. Must not allocate.
-    pub fn reconfigure(&mut self, hop_ratio: f32, gain_ratio: f32) {
+    /// `turn` is the phase per bin that moves a frame to the new windows' centre.
+    pub fn reconfigure(&mut self, hop_ratio: f32, gain_ratio: f32, turn: f32) {
         for s in &mut self.slots {
+            for (k, ph) in s.phase.iter_mut().enumerate() {
+                *ph = wrap_phase(*ph + turn * k as f32);
+            }
             s.advance.iter_mut().chain(s.drift.iter_mut()).for_each(|a| *a *= hop_ratio);
             s.mag.iter_mut().for_each(|m| *m *= gain_ratio);
         }
@@ -202,7 +209,18 @@ impl SnapshotBank {
         self.next_age += 1;
         let s = &mut self.slots[idx];
         s.mag.copy_from_slice(&frame.mag);
-        s.advance.copy_from_slice(&self.advance);
+        // every bin of a partial turns at its peak's frequency, so the held partial
+        // stays one clean sine instead of beating against itself
+        lock_regions(&frame.mag, &mut s.peak_of);
+        for (k, (a, p)) in s.advance.iter_mut().zip(s.peak_of.iter_mut()).enumerate() {
+            if k.abs_diff(*p as usize) <= LOCK_RADIUS {
+                *a = self.advance[*p as usize];
+            } else {
+                // too far from the peak to be its lobe: it keeps its own frequency and drift
+                *a = self.advance[k];
+                *p = k as u32;
+            }
+        }
         s.phase.copy_from_slice(&frame.phase);
         s.drift.fill(0.0);
         s.gain = 0.0;
@@ -270,16 +288,20 @@ impl SnapshotBank {
                 }
             }
             let g = level * self.slots[i].gain * ctx.noise_gain;
+            if diffuse.drifts() {
+                for k in 0..frame.bins() {
+                    if self.slots[i].peak_of[k] as usize == k {
+                        let r = self.rand_bipolar();
+                        let hz = ctx.bin_hz(k);
+                        diffuse.drift(&mut self.slots[i].drift[k], hz, r);
+                    }
+                }
+            }
             for k in 0..frame.bins() {
-                let jitter = if diffuse.is_off() {
-                    0.0
-                } else {
-                    let r1 = if diffuse.drifts() { self.rand_bipolar() } else { 0.0 };
-                    let r2 = if diffuse.washes() { self.rand_bipolar() } else { 0.0 };
-                    diffuse.step(&mut self.slots[i].drift[k], r1, r2)
-                };
+                let wash = if diffuse.washes() { diffuse.wash(self.rand_bipolar()) } else { 0.0 };
                 let s = &mut self.slots[i];
-                s.phase[k] = wrap_phase(s.phase[k] + s.advance[k] + jitter);
+                let drift = s.drift[s.peak_of[k] as usize];
+                s.phase[k] = wrap_phase(s.phase[k] + s.advance[k] + drift + wash);
                 let c = Complex32::from_polar(frame.mag[k], frame.phase[k])
                     + Complex32::from_polar(g * s.mag[k], s.phase[k]);
                 frame.mag[k] = c.norm();

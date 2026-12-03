@@ -84,9 +84,26 @@ pub enum P {
     FzTune,
     ScRoot,
     ScScale,
+    StackCopies,
+    StackInterval,
+    StackFalloff,
+    StackDetune,
+    StutLen,
+    StutRepeats,
+    StutStep,
+    StutGate,
+    PartCount,
+    PartBalance,
+    PartSmooth,
+    KalMix,
+    KalCenter,
+    KalWidth,
+    KalMirror,
+    GrReachMin,
+    GrReachMax,
 }
 
-pub const COUNT: usize = 77;
+pub const COUNT: usize = 94;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Group {
@@ -106,10 +123,14 @@ pub enum Group {
     Spider,
     Freezer,
     Scale,
+    Stack,
+    Stutter,
+    Partials,
+    Kaleido,
 }
 
 impl Group {
-    pub const ALL: [Group; 16] = [
+    pub const ALL: [Group; 20] = [
         Group::Blur,
         Group::Phase,
         Group::Image,
@@ -126,6 +147,10 @@ impl Group {
         Group::Spider,
         Group::Freezer,
         Group::Scale,
+        Group::Stack,
+        Group::Stutter,
+        Group::Partials,
+        Group::Kaleido,
     ];
 
     pub fn title(self) -> &'static str {
@@ -146,6 +171,10 @@ impl Group {
             Group::Spider => "Granular",
             Group::Freezer => "Auto Freeze",
             Group::Scale => "Scale",
+            Group::Stack => "Post: stack",
+            Group::Stutter => "Post: stutter",
+            Group::Partials => "Post: partials",
+            Group::Kaleido => "Post: kaleidoscope",
         }
     }
 }
@@ -230,7 +259,7 @@ pub const SPECS: [Spec; COUNT] = [
     s(P::SnapRelease, "snap_release", "Release", G::Freeze, (0.1, 20.0, 3.0), " s", Log, false),
     s(P::Mix, "mix", "Mix", G::Output, (0.0, 1.0, 0.5), "", Linear, true),
     s(P::Gain, "gain", "Output", G::Output, (-30.0, 12.0, 0.0), " dB", Linear, false),
-    s(P::PreDelay, "predelay", "Pre-delay", G::Output, (1.0, 500.0, 3.0), " ms", Log, false),
+    s(P::PreDelay, "predelay", "Pre-delay", G::Output, (1.0, 500.0, 95.0), " ms", Log, false),
     s(P::DispTime, "disp_time", "Time", G::Displace, (0.0, 1000.0, 0.0), " ms", Linear, false),
     s(P::DispBands, "disp_bands", "Bands", G::Displace, (2.0, 32.0, 8.0), "", Int, false),
     s(P::DispShape, "disp_shape", "Shape", G::Displace, (-1.0, 1.0, 0.0), "", Linear, false),
@@ -282,6 +311,23 @@ pub const SPECS: [Spec; COUNT] = [
     s(P::FzTune, "fz_tune", "Tune", G::Freezer, (0.0, 1.0, 0.0), "", Linear, true),
     s(P::ScRoot, "sc_root", "Root", G::Scale, (0.0, 11.0, 0.0), "", Choice(&scale::ROOTS), false),
     s(P::ScScale, "sc_scale", "Scale", G::Scale, (0.0, 11.0, 1.0), "", Choice(&scale::NAMES), false),
+    s(P::StackCopies, "stack_copies", "Copies", G::Stack, (0.0, 4.0, 0.0), "", Int, false),
+    s(P::StackInterval, "stack_interval", "Interval", G::Stack, (-24.0, 24.0, 12.0), " st", Int, false),
+    s(P::StackFalloff, "stack_falloff", "Falloff", G::Stack, (-24.0, 0.0, -6.0), " dB", Linear, false),
+    s(P::StackDetune, "stack_detune", "Detune", G::Stack, (0.0, 50.0, 0.0), " ct", Linear, false),
+    s(P::StutLen, "stut_len", "Length", G::Stutter, (30.0, 500.0, 125.0), " ms", Log, false),
+    s(P::StutRepeats, "stut_repeats", "Repeats", G::Stutter, (0.0, 8.0, 0.0), "", Int, false),
+    s(P::StutStep, "stut_step", "Pitch step", G::Stutter, (-12.0, 12.0, 0.0), " st", Int, false),
+    s(P::StutGate, "stut_gate", "Gate", G::Stutter, (0.1, 1.0, 1.0), "", Linear, true),
+    s(P::PartCount, "part_count", "Count", G::Partials, (0.0, 64.0, 0.0), "", Int, false),
+    s(P::PartBalance, "part_balance", "Balance", G::Partials, (-1.0, 1.0, 1.0), "", Linear, false),
+    s(P::PartSmooth, "part_smooth", "Smooth", G::Partials, (0.0, 1.0, 0.3), "", Linear, true),
+    s(P::KalMix, "kal_mix", "Mix", G::Kaleido, (0.0, 1.0, 0.0), "", Linear, true),
+    s(P::KalCenter, "kal_center", "Center", G::Kaleido, (100.0, 4000.0, 500.0), " Hz", Log, false),
+    s(P::KalWidth, "kal_width", "Width", G::Kaleido, (0.25, 2.0, 1.0), " oct", Linear, false),
+    s(P::KalMirror, "kal_mirror", "Mirror", G::Kaleido, (0.0, 1.0, 1.0), "", Choice(ON_OFF), false),
+    s(P::GrReachMin, "gr_reach_min", "Reach min", G::Spider, (0.0, 4000.0, 0.0), " ms", Linear, false),
+    s(P::GrReachMax, "gr_reach_max", "Reach max", G::Spider, (0.0, 4000.0, 0.0), " ms", Linear, false),
 ];
 
 // the table order doesn't have to match the enum order, so look specs up through this
@@ -322,7 +368,7 @@ pub fn format(s: &Spec, v: f32) -> String {
         format!("{v:.0}")
     } else if s.unit == " Hz" && v >= 1000.0 {
         format!("{:.1}k", v / 1000.0)
-    } else if v.abs() >= 10.0 {
+    } else if v.abs() >= 10.0 || (s.unit == " ms" && v == 0.0) {
         format!("{v:.0}{}", s.unit.trim_start())
     } else {
         format!("{v:.2}{}", s.unit.trim_start())
@@ -380,6 +426,7 @@ pub fn spider(v: impl Fn(P) -> f32) -> SpiderParams {
         height_st: (v(P::GrHeightMin), v(P::GrHeightMax)),
         repeats: (v(P::GrRepeatsMin), v(P::GrRepeatsMax)),
         dist_ms: (v(P::GrDistMin), v(P::GrDistMax)),
+        reach_ms: (v(P::GrReachMin), v(P::GrReachMax)),
         offset_st: (v(P::GrOffsetMin), v(P::GrOffsetMax)),
         blur_time: v(P::GrBlurT),
         blur_freq: v(P::GrBlurF),
@@ -429,6 +476,21 @@ pub fn uniforms(v: impl Fn(P) -> f32, blend: BlendMode) -> Uniforms {
         scan_lines: v(P::ScanLines),
         scan_width: v(P::ScanWidth),
         scan_rate: v(P::ScanRate),
+        stack_copies: v(P::StackCopies),
+        stack_interval: v(P::StackInterval),
+        stack_falloff_db: v(P::StackFalloff),
+        stack_detune: v(P::StackDetune),
+        stut_len_ms: v(P::StutLen),
+        stut_repeats: v(P::StutRepeats),
+        stut_step: v(P::StutStep),
+        stut_gate: v(P::StutGate),
+        part_count: v(P::PartCount),
+        part_balance: v(P::PartBalance),
+        part_smooth: v(P::PartSmooth),
+        kal_mix: v(P::KalMix),
+        kal_center_hz: v(P::KalCenter),
+        kal_width: v(P::KalWidth),
+        kal_mirror: v(P::KalMirror),
         spider: spider(&v),
         freezer: freezer(&v),
         scale: key(&v),
@@ -451,6 +513,7 @@ mod tests {
             P::DitherLevels, P::Scan, P::ScanLines, P::ScanWidth, P::ScanRate,
             P::GrOn, P::GrLevel, P::GrRate, P::GrRoam, P::GrFeedback, P::GrBlend, P::GrArmsMin, P::GrArmsMax, P::GrWidthMin, P::GrWidthMax, P::GrHeightMin, P::GrHeightMax, P::GrRepeatsMin, P::GrRepeatsMax, P::GrDistMin, P::GrDistMax, P::GrOffsetMin, P::GrOffsetMax, P::GrBlurT, P::GrBlurF,
             P::GrSnap, P::GrTune, P::FzOn, P::FzLevel, P::FzRate, P::FzRoam, P::FzBlend, P::FzArmsMin, P::FzArmsMax, P::FzWidthMin, P::FzWidthMax, P::FzHeightMin, P::FzHeightMax, P::FzDecay, P::FzBlurF, P::FzTune, P::ScRoot, P::ScScale,
+            P::StackCopies, P::StackInterval, P::StackFalloff, P::StackDetune, P::StutLen, P::StutRepeats, P::StutStep, P::StutGate, P::PartCount, P::PartBalance, P::PartSmooth, P::KalMix, P::KalCenter, P::KalWidth, P::KalMirror, P::GrReachMin, P::GrReachMax,
         ];
         assert_eq!(all.len(), COUNT);
         for p in all {
@@ -497,6 +560,13 @@ mod tests {
         assert_eq!((u.fold, u.fold_shape, u.fold_floor_db), (d.fold, d.fold_shape, d.fold_floor_db));
         assert_eq!((u.dither, u.dither_levels), (d.dither, d.dither_levels));
         assert_eq!((u.scan, u.scan_lines, u.scan_width, u.scan_rate), (d.scan, d.scan_lines, d.scan_width, d.scan_rate));
+        assert_eq!(
+            (u.stack_copies, u.stack_interval, u.stack_falloff_db, u.stack_detune),
+            (d.stack_copies, d.stack_interval, d.stack_falloff_db, d.stack_detune)
+        );
+        assert_eq!((u.stut_len_ms, u.stut_repeats, u.stut_step, u.stut_gate), (d.stut_len_ms, d.stut_repeats, d.stut_step, d.stut_gate));
+        assert_eq!((u.part_count, u.part_balance, u.part_smooth), (d.part_count, d.part_balance, d.part_smooth));
+        assert_eq!((u.kal_mix, u.kal_center_hz, u.kal_width, u.kal_mirror), (d.kal_mix, d.kal_center_hz, d.kal_width, d.kal_mirror));
         assert_eq!(u.spider, d.spider);
         assert_eq!(u.freezer, d.freezer);
         assert_eq!(u.scale, d.scale);

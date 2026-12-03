@@ -46,6 +46,10 @@ pub fn accent(group: Group) -> Color32 {
         Group::Spider => SPIDER,
         Group::Freezer => FREEZER,
         Group::Scale => VIOLET,
+        Group::Stack => CYAN,
+        Group::Stutter => SKY,
+        Group::Partials => ICE,
+        Group::Kaleido => VIOLET,
     }
 }
 

@@ -27,9 +27,9 @@
 //! [`Uniforms::scale`]: crate::Uniforms::scale
 
 use crate::frame::wrap_phase;
-use crate::history::History;
+use crate::row_history::{self, RowHistory};
 use crate::kernel::{FrameCtx, SpiderBlend, SpiderParams, REF_FRAME_SECONDS};
-use crate::kernels::phase::Diffuse;
+use crate::kernels::phase::{lock_regions, Diffuse, LOCK_RADIUS};
 use crate::kernels::resize_zeroed;
 use crate::scale::{self, Key};
 use crate::SpectralFrame;
@@ -46,6 +46,31 @@ pub enum SpiderMode {
 }
 
 /// A measured frequency within 2 semitones of its row is trusted for tuning.
+/// Frequency ratio between neighbouring fragment rows.
+const ROW_RATIO: f32 = 1.014_545_3; // 2^(1/48)
+/// A row whose advance changes less than this between two columns (about 2 Hz) holds a
+/// steady partial rather than noise.
+const STEADY_ADV: f32 = 0.067;
+/// The fewest rows on each side of a partial's peak row that can belong to its lobe.
+const LOBE_ROWS: usize = 3;
+/// A partial's leakage is looked for this many bins either side of its peak…
+const SKIRT_BINS: f32 = 6.0;
+/// …in rows at least 20 dB below it.
+const SKIRT_LEVEL: f32 = 0.1;
+
+/// Main lobe of the analysis window's spectrum (a sine window), 1 at the centre, 0
+/// from 1.5 bins away.
+fn main_lobe(d: f32) -> f32 {
+    let x = d.abs();
+    if x >= 1.5 {
+        0.0
+    } else if (x - 0.5).abs() < 1e-4 {
+        std::f32::consts::FRAC_PI_4
+    } else {
+        (std::f32::consts::PI * x).cos() / (1.0 - 4.0 * x * x)
+    }
+}
+
 const NEAR_LO: f32 = 0.890_899; // 2^(-2/12)
 const NEAR_HI: f32 = 1.122_462; // 2^(2/12)
 /// Fade-in of a held layer, in seconds.
@@ -121,12 +146,16 @@ struct Pending {
     off: f32,
     /// When the grab happened.
     at: f64,
+    /// How far before the grab the fragment ends, in seconds.
+    reach: f32,
 }
 
 /// Least time between two captures, in seconds.
 const CAPTURE_GAP: f64 = 0.001;
 /// How late a capture can run after its grab, plus the longest fragment: the history length.
 const HISTORY_SECONDS: f32 = MAX_WIDTH_S + 0.25;
+/// How far back the granular spider can reach for a fragment, in seconds (about the visible spectrogram).
+pub const MAX_REACH_S: f32 = 4.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ArmTrace {
@@ -139,9 +168,11 @@ pub struct ArmTrace {
     pub id: u32,
     pub hz_lo: f32,
     pub hz_hi: f32,
-    /// The source rectangle ends `age_s` seconds ago and is `width_s` wide.
+    /// The source rectangle ends `age_s + reach_s` seconds ago and is `width_s` wide:
+    /// `age_s` is the time since the grab, `reach_s` how far before the grab it reached.
     pub age_s: f32,
     pub width_s: f32,
+    pub reach_s: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -191,7 +222,7 @@ pub struct SpiderTrace {
 pub struct Spider {
     mode: SpiderMode,
     bins: usize,
-    history: History,
+    history: RowHistory,
     mag: Vec<f32>,
     adv: Vec<f32>,
     alpha: Vec<f32>,
@@ -212,6 +243,12 @@ pub struct Spider {
     drift: Vec<f32>,
     /// Summed level of the Add placements on each bin this frame.
     add_m: Vec<f32>,
+    /// The copy layer this frame: loudest level, opacity and advance per bin.
+    lay_m: Vec<f32>,
+    lay_a: Vec<f32>,
+    lay_v: Vec<f32>,
+    /// The layer peak each bin follows (phase locking).
+    peak_of: Vec<u32>,
     /// One fragment's worth of room for the time blur.
     scratch: Vec<f32>,
     /// Octaves above `F_LOW` of each bin, for `bin_oct_hz` Hz per bin.
@@ -240,7 +277,7 @@ impl Default for Spider {
         Self {
             mode: SpiderMode::Copy,
             bins: 0,
-            history: History::default(),
+            history: RowHistory::default(),
             mag: Vec::new(),
             adv: Vec::new(),
             alpha: Vec::new(),
@@ -256,6 +293,10 @@ impl Default for Spider {
             touched: Vec::new(),
             drift: Vec::new(),
             add_m: Vec::new(),
+            lay_m: Vec::new(),
+            lay_a: Vec::new(),
+            lay_v: Vec::new(),
+            peak_of: Vec::new(),
             scratch: Vec::new(),
             bin_oct: Vec::new(),
             bin_oct_hz: 0.0,
@@ -310,6 +351,14 @@ impl Spider {
         self.mode
     }
 
+    /// The past it keeps: the granular spider can reach back [`MAX_REACH_S`].
+    fn history_seconds(&self) -> f32 {
+        match self.mode {
+            SpiderMode::Copy => HISTORY_SECONDS + MAX_REACH_S,
+            SpiderMode::Freeze => HISTORY_SECONDS,
+        }
+    }
+
     /// This spider's settings.
     fn params(&self, u: &crate::Uniforms) -> SpiderParams {
         match self.mode {
@@ -321,7 +370,7 @@ impl Spider {
     /// Allocate for `bins` and clear. May allocate; call off the audio thread.
     pub fn reset(&mut self, bins: usize) {
         self.bins = bins;
-        self.history.reset(bins, HISTORY_SECONDS);
+        self.history.reset(bins, self.history_seconds());
         resize_zeroed(&mut self.mag, PLANE);
         resize_zeroed(&mut self.adv, PLANE);
         resize_zeroed(&mut self.alpha, PLANE);
@@ -331,6 +380,10 @@ impl Spider {
         resize_zeroed(&mut self.touched, bins);
         resize_zeroed(&mut self.drift, bins);
         resize_zeroed(&mut self.add_m, bins);
+        resize_zeroed(&mut self.lay_m, bins);
+        resize_zeroed(&mut self.lay_a, bins);
+        resize_zeroed(&mut self.lay_v, bins);
+        self.peak_of.resize(bins, 0);
         resize_zeroed(&mut self.scratch, MAX_C * MAX_R);
         resize_zeroed(&mut self.bin_oct, bins);
         self.bin_oct_hz = 0.0;
@@ -339,7 +392,7 @@ impl Spider {
 
     /// Forget every fragment and placement, without allocating.
     fn clear(&mut self) {
-        self.history.reset(self.bins, HISTORY_SECONDS);
+        self.history.reset(self.bins, self.history_seconds());
         self.frags = [Frag::default(); SLOTS];
         self.n_places = 0;
         self.n_pending = 0;
@@ -355,6 +408,8 @@ impl Spider {
         self.touched.fill(0.0);
         self.drift.fill(0.0);
         self.add_m.fill(0.0);
+        self.lay_m.fill(0.0);
+        self.lay_a.fill(0.0);
     }
 
     /// The window mode changed: rescale stored levels (advances are per reference frame).
@@ -516,6 +571,85 @@ impl Spider {
                     *o = x + (y - x) * tc;
                 }
             }
+            // steady partials are drawn as a sine's main lobe at their measured pitch, the
+            // same width in bins at any shift, not stretched or squeezed with the rows: `lobe[r]` is that pitch
+            // in (fractional) bins for a partial's peak row, and `owner[r]` the peak row
+            // whose partial row `r` belongs to (its lobe's neighbouring rows), or -1
+            let mut lobe = [-1.0f32; LINE];
+            let mut owner = [-1i16; LINE];
+            let mut skirt = [false; LINE];
+            let to_bin = ratio / (TAU * REF_FRAME_SECONDS * bin_hz);
+            let half_bin_adv = 0.5 * TAU * REF_FRAME_SECONDS * bin_hz;
+            for r in 0..rows {
+                let m = cm[r];
+                let peak = m > 0.0 && (r == 0 || cm[r - 1] <= m) && (r + 1 >= rows || cm[r + 1] < m);
+                let steady = (self.adv[idx(s, c0, r)] - self.adv[idx(s, c1, r)]).abs() < STEADY_ADV;
+                let kappa = cv[r] * to_bin;
+                if !(peak && kappa > 1.0) {
+                    continue;
+                }
+                // the rows on the lobe's flanks: falling away and measuring about the same
+                // pitch, as far as the source lobe reaches (1.5 bins either side)
+                let row_bins = cv[r] / (TAU * REF_FRAME_SECONDS * bin_hz) * (ROW_RATIO - 1.0);
+                let reach = ((1.5 / row_bins.max(1e-3)).ceil() as usize).clamp(LOBE_ROWS, rows);
+                let mut flanks = 0;
+                for dir in [-1i32, 1] {
+                    let mut prev = r;
+                    for step in 1..=reach as i32 {
+                        let q = r as i32 + dir * step;
+                        if q < 0 || q >= rows as i32 {
+                            break;
+                        }
+                        let q = q as usize;
+                        // a flank bin reads a pitch pulled toward the partial's (within about
+                        // half a bin); an unrelated row reads about its own centre, a whole
+                        // row spacing per step away
+                        let spacing = cv[r] * (ROW_RATIO - 1.0) * step as f32;
+                        let near = (0.7 * spacing).max(half_bin_adv);
+                        if cm[q] > cm[prev] || (cv[q] - cv[r]).abs() > near || owner[q] >= 0 {
+                            break;
+                        }
+                        owner[q] = r as i16;
+                        prev = q;
+                        flanks += 1;
+                    }
+                }
+                // a steady pitch, or flanks that agree on it, mark a partial rather than noise
+                if steady || flanks >= 2 {
+                    lobe[r] = kappa;
+                    owner[r] = r as i16;
+                    // past the flanks, rows that keep falling and stay well below the peak are
+                    // its leakage (their pitch reads pulled toward their own bins): the drawn
+                    // lobe already carries that energy, so they aren't drawn again as plateaus,
+                    // which a shift up would spread over more bins, off pitch
+                    let skirt_reach = ((SKIRT_BINS / row_bins.max(1e-3)).ceil() as usize).clamp(LOBE_ROWS, rows);
+                    for dir in [-1i32, 1] {
+                        let mut prev = m;
+                        for step in 1..=skirt_reach as i32 {
+                            let q = r as i32 + dir * step;
+                            if q < 0 || q >= rows as i32 {
+                                break;
+                            }
+                            let q = q as usize;
+                            if owner[q] >= 0 {
+                                prev = cm[q];
+                                continue;
+                            }
+                            if cm[q] > prev || cm[q] > SKIRT_LEVEL * m {
+                                break;
+                            }
+                            skirt[q] = true;
+                            prev = cm[q];
+                        }
+                    }
+                } else {
+                    for o in owner[..rows].iter_mut() {
+                        if *o == r as i16 {
+                            *o = -1;
+                        }
+                    }
+                }
+            }
             let k_lo = (lo_hz / bin_hz).ceil().max(1.0) as usize;
             let k_hi = ((hi_hz / bin_hz).floor() as usize).min(self.bins - 1);
             for k in k_lo..=k_hi {
@@ -527,38 +661,117 @@ impl Spider {
                 let r1 = (r0 + 1).min(rows - 1);
                 let tr = row - r0 as f32;
                 let lerp = |v: &[f32; LINE]| v[r0] + (v[r1] - v[r0]) * tr;
-                let (m, a) = (lerp(&cm) * level * gain, lerp(&ca));
+                let (mut m, a) = (lerp(&cm), lerp(&ca));
+                let mut adv = lerp(&cv);
+                // a partial's own leakage, drawn by its lobe
+                let free = |r: usize| if owner[r] >= 0 || skirt[r] { 0.0 } else { cm[r] };
+                if skirt[r0] || skirt[r1] {
+                    m = free(r0) + (free(r1) - free(r0)) * tr;
+                }
+                if owner[r0] >= 0 || owner[r1] >= 0 {
+                    // the partials' lobes, over whatever unowned row is next to them
+                    let floor = free(r0) + (free(r1) - free(r0)) * tr;
+                    let (mut l, mut l_adv) = (0.0f32, adv);
+                    for o in [owner[r0], owner[r1]] {
+                        if o >= 0 {
+                            let pr = o as usize;
+                            let v = cm[pr] * main_lobe(k as f32 - lobe[pr]);
+                            if v > l {
+                                (l, l_adv) = (v, cv[pr]);
+                            }
+                        }
+                    }
+                    m = l.max(floor);
+                    if l >= floor {
+                        adv = l_adv;
+                    }
+                }
+                let m = m * level * gain;
                 if a <= 0.0 && m <= 0.0 {
                     continue;
                 }
-                if self.touched[k] == 0.0 {
-                    let mut adv = lerp(&cv) * ratio * hop_ratio;
-                    if let Some(d) = diffuse {
-                        let r1 = if d.drifts() { self.rand_bipolar() } else { 0.0 };
-                        let r2 = if d.washes() { self.rand_bipolar() } else { 0.0 };
-                        adv += d.step(&mut self.drift[k], r1, r2);
-                    }
-                    self.acc[k] = wrap_phase(self.acc[k] + adv);
-                    self.touched[k] = 1.0;
+                let adv = adv * ratio * hop_ratio;
+                // the copy layer: the loudest placement on a bin sets its pitch
+                if self.touched[k] == 0.0 || m > self.lay_m[k] {
+                    self.lay_v[k] = adv;
                 }
-                let ph = self.acc[k];
-                match p.blend {
-                    SpiderBlend::Replace => {
-                        // a fading held layer hands its band back as it goes
-                        let a = if freeze { a * gain } else { a };
-                        frame.mag[k] = frame.mag[k] * (1.0 - a.min(1.0)) + m;
-                        if a >= 0.5 {
-                            frame.phase[k] = ph;
-                        }
+                self.touched[k] = 1.0;
+                self.lay_m[k] = self.lay_m[k].max(m);
+                let a = if freeze { a * gain } else { a };
+                self.lay_a[k] = self.lay_a[k].max(a);
+                if p.blend == SpiderBlend::Add {
+                    self.add_m[k] += m;
+                }
+            }
+        }
+        self.render_layer(ctx, p, frame, diffuse, dt);
+    }
+
+    /// Give the copy layer its phases and blend it into `frame`. Like the Time Blur tail,
+    /// the layer is phase-locked: each spectral peak advances at its own frequency and the
+    /// bins of its main lobe keep the phase pattern a real sine has, so a copied partial
+    /// comes out as one clean sine at the level it is drawn, instead of several bins
+    /// drifting apart and cancelling in the overlap-add.
+    fn render_layer(&mut self, ctx: &FrameCtx, p: &SpiderParams, frame: &mut SpectralFrame, diffuse: Option<Diffuse>, dt: f32) {
+        // the layer's own peaks, so a quiet copy over a loud frame still locks to itself
+        lock_regions(&self.lay_m, &mut self.peak_of);
+        // across a sine's main lobe the phase steps by TAU·centre/N per bin
+        let step = TAU * ctx.window_centre as f32 / ctx.fft_size as f32;
+        let advance = |s: &mut Self, k: usize| {
+            let mut adv = s.lay_v[k];
+            if let Some(d) = diffuse {
+                if d.drifts() {
+                    // the drift is in cents, so it scales with this partial's frequency
+                    let r = s.rand_bipolar();
+                    adv += d.drift(&mut s.drift[k], adv / (TAU * dt), r);
+                }
+            }
+            s.acc[k] = wrap_phase(s.acc[k] + adv);
+        };
+        for k in 0..self.bins {
+            if self.touched[k] != 0.0 && self.peak_of[k] as usize == k {
+                advance(self, k);
+            }
+        }
+        for k in 0..self.bins {
+            if self.touched[k] == 0.0 {
+                continue;
+            }
+            let pk = self.peak_of[k] as usize;
+            if pk != k {
+                if k.abs_diff(pk) <= LOCK_RADIUS && self.touched[pk] != 0.0 {
+                    self.acc[k] = wrap_phase(self.acc[pk] - step * (k as f32 - pk as f32));
+                } else {
+                    advance(self, k);
+                }
+            }
+            let mut ph = self.acc[k];
+            if let Some(d) = diffuse {
+                if d.washes() {
+                    ph = wrap_phase(ph + d.wash(self.rand_bipolar()));
+                }
+            }
+            let (m, a) = (self.lay_m[k], self.lay_a[k]);
+            match p.blend {
+                SpiderBlend::Replace => {
+                    // a fading held layer hands its band back as it goes
+                    frame.mag[k] = frame.mag[k] * (1.0 - a.min(1.0)) + m;
+                    if a >= 0.5 {
+                        frame.phase[k] = ph;
                     }
-                    SpiderBlend::Max => {
-                        if m > frame.mag[k] {
-                            frame.mag[k] = m;
-                            frame.phase[k] = ph;
-                        }
+                }
+                SpiderBlend::Max => {
+                    if m > frame.mag[k] {
+                        frame.mag[k] = m;
+                        frame.phase[k] = ph;
                     }
-                    // every placement on a bin shares its phase, so sum the levels and add once below
-                    SpiderBlend::Add => self.add_m[k] += m,
+                }
+                SpiderBlend::Add => {
+                    let m = self.add_m[k];
+                    let ((s0, c0), (s1, c1)) = (frame.phase[k].sin_cos(), ph.sin_cos());
+                    let (re, im) = (frame.mag[k] * c0 + m * c1, frame.mag[k] * s0 + m * s1);
+                    frame.mag[k] = (re * re + im * im).sqrt();
+                    frame.phase[k] = im.atan2(re);
                 }
             }
         }
@@ -568,14 +781,9 @@ impl Spider {
                 self.acc[k] = frame.phase[k];
             }
             self.touched[k] = 0.0;
-            let m = self.add_m[k];
-            if m > 0.0 {
-                let ((s0, c0), (s1, c1)) = (frame.phase[k].sin_cos(), self.acc[k].sin_cos());
-                let (re, im) = (frame.mag[k] * c0 + m * c1, frame.mag[k] * s0 + m * s1);
-                frame.mag[k] = (re * re + im * im).sqrt();
-                frame.phase[k] = im.atan2(re);
-                self.add_m[k] = 0.0;
-            }
+            self.lay_m[k] = 0.0;
+            self.lay_a[k] = 0.0;
+            self.add_m[k] = 0.0;
         }
     }
 
@@ -618,10 +826,11 @@ impl Spider {
             let reps = draw_int(p.repeats, self.rand01()).clamp(1, 8) as u8;
             let dist = (draw(p.dist_ms, self.rand01()) / 1000.0).clamp(0.02, 2.0) as f64;
             let off = draw(p.offset_st, self.rand01()).clamp(-24.0, 24.0);
+            let reach = if self.mode == SpiderMode::Copy { (draw(p.reach_ms, self.rand01()) / 1000.0).clamp(0.0, MAX_REACH_S) } else { 0.0 };
             let half = h / 24.0;
             let id = self.grabs.wrapping_mul(MAX_ARMS as u32) + a as u32;
-            self.arms[a] = ArmTrace { active: true, captured: false, id, hz_lo: oct_hz(yc - half), hz_hi: oct_hz(yc + half), age_s: 0.0, width_s: w };
-            self.pending[a] = Pending { arm: a as u8, id, yc, w, h, reps, dist, off, at: self.now };
+            self.arms[a] = ArmTrace { active: true, captured: false, id, hz_lo: oct_hz(yc - half), hz_hi: oct_hz(yc + half), age_s: 0.0, width_s: w, reach_s: reach };
+            self.pending[a] = Pending { arm: a as u8, id, yc, w, h, reps, dist, off, at: self.now, reach };
             self.n_pending += 1;
         }
     }
@@ -653,14 +862,14 @@ impl Spider {
             }
             return;
         };
-        let late = ((self.now - pa.at) as f32 / REF_FRAME_SECONDS).max(0.0);
+        let late = ((self.now - pa.at) as f32 + pa.reach).max(0.0) / REF_FRAME_SECONDS;
         let key = ctx.uniforms.scale;
-        let (cc, mc) = self.capture(ctx, p, key, slot, pa.yc, pa.w, pa.h, late);
+        let (cc, mc) = self.capture(p, key, slot, pa.yc, pa.w, pa.h, late);
         // the display: the arm's rectangle becomes exactly what was taken (unless a newer grab replaced it)
         let f = self.frags[slot];
         let a = &mut self.arms[pa.arm as usize];
         if a.id == pa.id {
-            *a = ArmTrace { active: true, captured: true, id: pa.id, hz_lo: oct_hz(f.core_lo), hz_hi: oct_hz(f.core_hi), age_s: 0.0, width_s: f.span as f32 * REF_FRAME_SECONDS };
+            *a = ArmTrace { active: true, captured: true, id: pa.id, hz_lo: oct_hz(f.core_lo), hz_hi: oct_hz(f.core_hi), age_s: 0.0, width_s: f.span as f32 * REF_FRAME_SECONDS, reach_s: pa.reach };
         }
         if freeze {
             // held where it was found, from now on
@@ -701,9 +910,8 @@ impl Spider {
     /// ago, into `slot`, tune and blur it, and return its core and margin column counts.
     /// In freeze mode the fragment is one column: the band's power mean over `w`.
     #[allow(clippy::too_many_arguments)]
-    fn capture(&mut self, ctx: &FrameCtx, p: &SpiderParams, key: Key, slot: usize, yc: f32, w: f32, h: f32, late: f32) -> (usize, usize) {
+    fn capture(&mut self, p: &SpiderParams, key: Key, slot: usize, yc: f32, w: f32, h: f32, late: f32) -> (usize, usize) {
         let freeze = self.mode == SpiderMode::Freeze;
-        let bin_hz = ctx.sample_rate / ctx.fft_size as f32;
         let span = ((w / REF_FRAME_SECONDS).round() as usize).clamp(1, MAX_C - 2 * MAX_MARGIN);
         let cc = if freeze { 1 } else { span };
         let rc = ((h * ROWS_PER_ST).round() as usize).clamp(1, MAX_R - 2 * MAX_MARGIN);
@@ -712,7 +920,9 @@ impl Spider {
         let mc = (bt * MAX_MARGIN as f32).round() as usize;
         let mr = (bf * MAX_MARGIN as f32).round() as usize;
         let (cols, rows) = (cc + 2 * mc, rc + 2 * mr);
-        let oct_c0 = yc - (rc - 1) as f32 / 2.0 / ROWS_PER_OCT;
+        // on the history's row grid
+        let g0 = ((yc - (rc - 1) as f32 / 2.0 / ROWS_PER_OCT) * ROWS_PER_OCT).round() as isize;
+        let oct_c0 = g0 as f32 / ROWS_PER_OCT;
         let half_row = 0.5 / ROWS_PER_OCT;
         self.frags[slot] = Frag {
             oct0: oct_c0 - mr as f32 / ROWS_PER_OCT,
@@ -734,41 +944,18 @@ impl Spider {
         }
         let since = self.history.since() / REF_FRAME_SECONDS + late;
         for r in 0..rc {
-            // the bins this row covers; take the loudest (rows are wider than bins up high)
-            let f_lo = oct_hz(oct_c0 + (r as f32 - 0.5) / ROWS_PER_OCT) / bin_hz;
-            let f_hi = oct_hz(oct_c0 + (r as f32 + 0.5) / ROWS_PER_OCT) / bin_hz;
-            if f_hi < 1.0 || f_lo >= (self.bins - 1) as f32 {
+            let g = g0 + r as isize;
+            if g < 0 || g as usize >= row_history::MAX_ROWS {
                 for j in 0..cc {
                     self.alpha[idx(slot, j + mc, r + mr)] = 1.0;
                 }
                 continue;
             }
-            let narrow = f_hi - f_lo < 1.0;
-            let kf = (0.5 * (f_lo + f_hi)).clamp(0.0, (self.bins - 1) as f32);
-            let k0 = kf.floor() as usize;
-            let k1 = (k0 + 1).min(self.bins - 1);
-            let t = kf - k0 as f32;
-            let (ka, kb) = (f_lo.ceil() as usize, (f_hi.floor() as usize).min(self.bins - 1));
             // freeze: power sum and the loudest column's advance
             let (mut pow, mut loud, mut loud_a) = (0.0f32, -1.0f32, 0.0f32);
             for j in 0..span {
                 let back = (span - 1 - j) as f32 + since;
-                let (mut m, mut a) = (0.0f32, 0.0f32);
-                if narrow {
-                    // narrower than a bin: interpolate at the row centre
-                    let (m0, a0) = self.history.read(k0, back);
-                    let (m1, a1) = self.history.read(k1, back);
-                    m = m0 + (m1 - m0) * t;
-                    a = if t < 0.5 { a0 } else { a1 };
-                } else {
-                    for k in ka..=kb {
-                        let (mk, ak) = self.history.read(k, back);
-                        if mk > m {
-                            m = mk;
-                            a = ak;
-                        }
-                    }
-                }
+                let (m, a) = self.history.read(g as usize, back);
                 if freeze {
                     pow += m * m;
                     if m > loud {

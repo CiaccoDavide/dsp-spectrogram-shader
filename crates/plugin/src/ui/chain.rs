@@ -47,6 +47,10 @@ pub(super) const UNIT_CARDS: [Card; UNITS] = [
     Card { title: "Fold", accent: Group::Fold, params: &[P::Fold, P::FoldShape, P::FoldFloor] },
     Card { title: "Dither", accent: Group::Dither, params: &[P::Dither, P::DitherLevels] },
     Card { title: "Scanlines", accent: Group::Scanlines, params: &[P::Scan, P::ScanLines, P::ScanWidth, P::ScanRate] },
+    Card { title: "Stack", accent: Group::Stack, params: &[P::StackCopies, P::StackInterval, P::StackFalloff, P::StackDetune] },
+    Card { title: "Stutter", accent: Group::Stutter, params: &[P::StutLen, P::StutRepeats, P::StutStep, P::StutGate] },
+    Card { title: "Partials", accent: Group::Partials, params: &[P::PartCount, P::PartBalance, P::PartSmooth] },
+    Card { title: "Kaleidoscope", accent: Group::Kaleido, params: &[P::KalMix, P::KalCenter, P::KalWidth, P::KalMirror] },
 ];
 
 /// One line per unit for the add menu, indexed by unit id.
@@ -61,6 +65,10 @@ pub(super) const UNIT_BLURBS: [&str; UNITS] = [
     "Levels loop N times: a spectral wavefolder",
     "Sparse, sparkling partials",
     "Moving stripes: a sweeping comb",
+    "Copies stacked at a pitch interval: a harmonizer",
+    "Repeat a slice: a spectral beat-repeat",
+    "Keep only the strongest partials, or only the noise",
+    "One band tiled up and down the spectrum",
 ];
 
 pub(super) const CELL: f32 = 54.0;
@@ -741,7 +749,7 @@ mod tests {
 
     #[test]
     fn the_add_slot_opens_a_menu_and_new_cards_join_the_rack() {
-        use spectral_core::order::{DITHER, SCANLINES};
+        use spectral_core::order::{DITHER, KALEIDO};
         let ctx = egui::Context::default();
         let acc = Fake::default();
         let mut gui = Gui::default();
@@ -762,10 +770,10 @@ mod tests {
         drag(&ctx, &acc, &mut gui, from, pos2(edges.left() + 4.0, edges.center().y));
         assert_eq!(acc.chain().iter().next(), Some(DITHER));
         // a full rack has no + slot (it scrolls instead)
-        acc.chain.set(ChainOrder::with_rack(&[0, 1, 2, 3, 4, 5, 6, 7, 8, SCANLINES]));
+        acc.chain.set(ChainOrder::with_rack(&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, KALEIDO]));
         frame(&ctx, &acc, &mut gui, vec![]);
         assert!(gui.chain_ui.add_slot.is_none());
-        assert_eq!(gui.chain_ui.units.len(), 10);
+        assert_eq!(gui.chain_ui.units.len(), 14);
     }
 
 }

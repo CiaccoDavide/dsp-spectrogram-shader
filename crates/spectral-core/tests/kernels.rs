@@ -174,7 +174,7 @@ fn coherent_tail_keeps_the_pitch() {
 /// Share of a sine's tail energy within ±`band` Hz of its pitch, one second after it stops.
 fn tail_pitch_share(diffusion: f32, band: f32) -> f32 {
     use realfft::RealFftPlanner;
-    let u = Uniforms { rt60: 3.0, damping: 0.0, diffusion, ..Uniforms::default() };
+    let u = Uniforms { rt60: 3.0, damping: 0.0, diffusion, blend: BlendMode::Max, ..Uniforms::default() };
     let hz = 440.0;
     let mut p = SpectralProcessor::new(2048, FS);
     let n_on = (0.5 * FS) as usize;
@@ -226,4 +226,110 @@ fn drift_keeps_the_decay_time() {
     };
     let drop = db(rms(0.8)) - db(rms(0.3));
     assert!((drop + 30.0).abs() < 4.0, "0.5 s of a 1 s RT60 should fall 30 dB, fell {drop}");
+}
+
+/// Process `input` followed by `extra` seconds of silence.
+fn render(u: &Uniforms, fft: usize, delay: usize, input: &[f32], extra: f32) -> Vec<f32> {
+    let mut p = SpectralProcessor::new(fft, FS);
+    p.set_delay_now(delay);
+    let mut buf = input.to_vec();
+    buf.extend(std::iter::repeat_n(0.0, (extra * FS) as usize));
+    p.process_block(&mut buf, u, &mut |_, _| {});
+    buf
+}
+
+/// Power spectrum of `x` under a hann window.
+fn power_spectrum(x: &[f32]) -> Vec<f32> {
+    use realfft::RealFftPlanner;
+    let len = x.len();
+    let mut w: Vec<f32> =
+        x.iter().enumerate().map(|(i, v)| v * (0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / len as f32).cos())).collect();
+    let f = RealFftPlanner::<f32>::new().plan_fft_forward(len);
+    let mut s = f.make_output_vec();
+    f.process(&mut w, &mut s).unwrap();
+    s.iter().map(|c| c.norm_sqr()).collect()
+}
+
+#[test]
+fn a_low_note_keeps_its_harmonics_in_the_tail() {
+    // a low E with 8 harmonics through a hall setting: one second into the tail its
+    // energy is still on the harmonics, each at its pitch, not smeared into noise
+    let f0 = 82.4;
+    let on: Vec<f32> = (0..(0.5 * FS) as usize)
+        .map(|i| (1..=8).map(|h| (std::f32::consts::TAU * f0 * h as f32 * i as f32 / FS).sin() / h as f32).sum::<f32>() * 0.3)
+        .collect();
+    let u = Uniforms { rt60: 3.0, damping: 0.0, diffusion: 0.35, blend: BlendMode::Sum, ..Uniforms::default() };
+    let out = render(&u, 4096, 4096, &on, 2.5);
+    let len = 32_768;
+    let start = on.len() + 4096 + FS as usize;
+    let s = power_spectrum(&out[start..start + len]);
+    let bin = FS / len as f32;
+    let near = |hz: f32| (1..=8).any(|h| {
+        let t = f0 * h as f32;
+        (hz - t).abs() <= 2.0 + t * (2f32.powf(10.0 / 1200.0) - 1.0)
+    });
+    let total: f32 = s.iter().sum();
+    let on_harmonics: f32 = s.iter().enumerate().filter(|(k, _)| near(*k as f32 * bin)).map(|(_, v)| v).sum();
+    let share = on_harmonics / total;
+    assert!(share > 0.9, "only {share} of the tail is on the harmonics");
+    let fundamental = peak_bin(&s) as f32 * bin;
+    assert!((fundamental - f0).abs() < 1.5, "the tail's fundamental is at {fundamental} Hz");
+}
+
+/// Wobble of a 1 kHz sine's tail level around its straight decay, in dB (RMS over 0.5 s).
+fn tail_wobble(u: &Uniforms, fft: usize) -> f32 {
+    let on: Vec<f32> = (0..(0.5 * FS) as usize).map(|i| (std::f32::consts::TAU * 1000.0 * i as f32 / FS).sin() * 0.5).collect();
+    let out = render(u, fft, fft, &on, 1.5);
+    let start = on.len() + fft + 4800;
+    let w = 240; // 5 ms: whole cycles of 1 kHz
+    let ys: Vec<f32> = (0..100)
+        .map(|j| {
+            let s = &out[start + j * w..start + (j + 1) * w];
+            db((s.iter().map(|x| x * x).sum::<f32>() / w as f32).sqrt())
+        })
+        .collect();
+    let n = ys.len() as f32;
+    let xm = (n - 1.0) / 2.0;
+    let ym = ys.iter().sum::<f32>() / n;
+    let slope = ys.iter().enumerate().map(|(i, y)| (i as f32 - xm) * (y - ym)).sum::<f32>()
+        / ys.iter().enumerate().map(|(i, _)| (i as f32 - xm).powi(2)).sum::<f32>();
+    (ys.iter().enumerate().map(|(i, y)| (y - ym - slope * (i as f32 - xm)).powi(2)).sum::<f32>() / n).sqrt()
+}
+
+#[test]
+fn a_phase_locked_tail_fades_without_beating() {
+    // the bins of one partial turn together, so they don't beat against each other
+    for (blend, fft) in [(BlendMode::Max, 2048), (BlendMode::Sum, 4096)] {
+        for diffusion in [0.0, 0.35] {
+            let u = Uniforms { rt60: 3.0, damping: 0.0, diffusion, blend, ..Uniforms::default() };
+            let wobble = tail_wobble(&u, fft);
+            assert!(wobble < 1.0, "{blend:?} {fft} diffusion {diffusion}: the tail wobbles by {wobble} dB");
+        }
+    }
+}
+
+#[test]
+fn sum_builds_the_tail_from_held_notes_not_from_clicks() {
+    // a 10 ms noise burst and a 0.5 s tone at the same peak level: with Sum the burst
+    // leaves far less tail than the tone, as in a room; Max holds the burst's peak
+    let mut rng = 12345u32;
+    let mut burst = vec![0.0f32; (0.5 * FS) as usize];
+    for v in burst.iter_mut().take(480) {
+        rng ^= rng << 13;
+        rng ^= rng >> 17;
+        rng ^= rng << 5;
+        *v = rng as f32 / u32::MAX as f32 - 0.5;
+    }
+    let tone: Vec<f32> = (0..(0.5 * FS) as usize).map(|i| (std::f32::consts::TAU * 440.0 * i as f32 / FS).sin() * 0.5).collect();
+    let tail = |u: &Uniforms, x: &[f32]| {
+        let out = render(u, 4096, 4096, x, 1.5);
+        let s = &out[x.len() + 4096 + 24_000..][..4800];
+        db((s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt())
+    };
+    let gap = |blend| {
+        let u = Uniforms { rt60: 3.0, damping: 0.0, diffusion: 0.35, blend, ..Uniforms::default() };
+        tail(&u, &tone) - tail(&u, &burst)
+    };
+    let (sum, max) = (gap(BlendMode::Sum), gap(BlendMode::Max));
+    assert!(sum > 25.0 && sum > max + 5.0, "tone over burst: Sum {sum} dB, Max {max} dB");
 }

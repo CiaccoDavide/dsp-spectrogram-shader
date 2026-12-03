@@ -31,6 +31,17 @@ fn process_and_reset_do_not_allocate() {
         dither: 0.7,
         scan: 0.6,
         scan_rate: 1.0,
+        stack_copies: 4.0,
+        stack_interval: 7.0,
+        stack_detune: 12.0,
+        stut_repeats: 3.0,
+        stut_len_ms: 60.0,
+        stut_step: 5.0,
+        stut_gate: 0.6,
+        part_count: 12.0,
+        part_balance: -0.5,
+        kal_mix: 0.7,
+        kal_width: 0.5,
         spider: SpiderParams {
             on: true,
             level: 1.0,
@@ -44,6 +55,7 @@ fn process_and_reset_do_not_allocate() {
             repeats: (8.0, 8.0),
             dist_ms: (20.0, 2000.0),
             offset_st: (-24.0, 24.0),
+            reach_ms: (0.0, 4000.0),
             blur_time: 1.0,
             blur_freq: 1.0,
             tune: 1.0,
@@ -115,10 +127,10 @@ fn process_and_reset_do_not_allocate() {
                 p.process_block(&mut buf, &Uniforms { chain: c, ..u }, &mut |_, _| {});
             }
             // add and remove rack units, the new ones in and out of the loop
-            for step in 0..10u8 {
-                let mut c = ChainOrder::with_rack(&[9, 8, 7, 6, 5, 4, 3, 2, 1, 0]);
+            for step in 0..14u8 {
+                let mut c = ChainOrder::with_rack(&[13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]);
                 c.remove(step);
-                c.set_in_loop(6 + step % 4, true);
+                c.set_in_loop(6 + step % 8, true);
                 c.set_in_loop(step / 2, step % 3 == 0);
                 p.process_block(&mut buf, &Uniforms { chain: c, ..u }, &mut |_, _| {});
                 c.add(step);

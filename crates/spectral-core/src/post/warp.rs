@@ -12,7 +12,7 @@
 //! * Mirror: log-frequency reflection around `mirror_hz` (`f_out = f_p²/f_in`).
 //!   Intervals are inverted ("negative harmony"), and the mirror is blended in by `mirror`.
 
-use crate::frame::wrap_phase;
+use super::{advance, Advance};
 use crate::kernel::{FrameCtx, PostKernel};
 use crate::kernels::{lerp_at, resize_zeroed};
 use crate::SpectralFrame;
@@ -24,8 +24,7 @@ const WOBBLE_PERIOD_BINS: f32 = 64.0;
 
 #[derive(Default)]
 pub struct Warp {
-    prev_phase: Vec<f32>,
-    adv: Vec<f32>,
+    track: Advance,
     acc: Vec<f32>,
     acc_mirror: Vec<f32>,
     mag: Vec<f32>,
@@ -33,19 +32,10 @@ pub struct Warp {
     wobble_t: f32,
 }
 
-/// Accumulate the vocoder phase for output bin `k` reading from fractional source `src`.
-#[inline]
-fn advance(acc: &mut f32, adv: &[f32], k: usize, src: f32) {
-    let j = (src.round() as usize).min(adv.len() - 1);
-    let ratio = if j == 0 { 1.0 } else { k as f32 / src.max(0.5) };
-    *acc = wrap_phase(*acc + adv[j] * ratio);
-}
-
 impl PostKernel for Warp {
     fn reset(&mut self, bins: usize) {
+        self.track.reset(bins);
         for v in [
-            &mut self.prev_phase,
-            &mut self.adv,
             &mut self.acc,
             &mut self.acc_mirror,
             &mut self.mag,
@@ -59,12 +49,7 @@ impl PostKernel for Warp {
     fn process(&mut self, ctx: &FrameCtx, _dry: &SpectralFrame, frame: &mut SpectralFrame) {
         let u = ctx.uniforms;
         let n = frame.bins();
-        let bin_advance = TAU * ctx.hop as f32 / ctx.fft_size as f32;
-        for j in 0..n {
-            let expected = bin_advance * j as f32;
-            self.adv[j] = expected + wrap_phase(frame.phase[j] - self.prev_phase[j] - expected);
-            self.prev_phase[j] = frame.phase[j];
-        }
+        self.track.measure(ctx, &frame.phase);
 
         let warp = u.warp.clamp(-1.0, 1.0);
         let wobble = u.wobble.clamp(0.0, 1.0);
@@ -78,7 +63,7 @@ impl PostKernel for Warp {
                 let src = if k == 0 { f32::INFINITY } else { kp * kp / k as f32 };
                 self.mirror_mag[k] = if src.is_finite() { lerp_at(&frame.mag, src) } else { 0.0 };
                 if src.is_finite() && src < n as f32 {
-                    advance(&mut self.acc_mirror[k], &self.adv, k, src);
+                    advance(&mut self.acc_mirror[k], &self.track.adv, k, src);
                 }
             }
         }
@@ -93,7 +78,7 @@ impl PostKernel for Warp {
                     src += wobble * WOBBLE_MAX_BINS * ph.sin();
                 }
                 self.mag[k] = lerp_at(&frame.mag, src);
-                advance(&mut self.acc[k], &self.adv, k, src.max(0.0));
+                advance(&mut self.acc[k], &self.track.adv, k, src.max(0.0));
             }
             frame.mag.copy_from_slice(&self.mag);
             frame.phase.copy_from_slice(&self.acc);

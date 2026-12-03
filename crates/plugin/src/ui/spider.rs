@@ -56,6 +56,7 @@ pub const GRANULAR: SpiderUi = SpiderUi {
         ("Height", P::GrHeightMin, P::GrHeightMax, "How tall each fragment is, in semitones"),
         ("Repeats", P::GrRepeatsMin, P::GrRepeatsMax, "How many times each fragment is placed again"),
         ("Distance", P::GrDistMin, P::GrDistMax, "Time between one placement and the next"),
+        ("Reach", P::GrReachMin, P::GrReachMax, "How far back in the picture a fragment is taken from: 0 is what just played, up to 4 s ago"),
         ("Offset", P::GrOffsetMin, P::GrOffsetMax, "Pitch shift added at each repeat, in semitones"),
     ],
     tune: P::GrTune,
@@ -63,7 +64,7 @@ pub const GRANULAR: SpiderUi = SpiderUi {
     params: &[
         P::GrOn, P::GrLevel, P::GrRate, P::GrRoam, P::GrFeedback, P::GrBlend, P::GrArmsMin, P::GrArmsMax, P::GrWidthMin,
         P::GrWidthMax, P::GrHeightMin, P::GrHeightMax, P::GrRepeatsMin, P::GrRepeatsMax, P::GrDistMin, P::GrDistMax,
-        P::GrOffsetMin, P::GrOffsetMax, P::GrBlurT, P::GrBlurF, P::GrSnap, P::GrTune,
+        P::GrReachMin, P::GrReachMax, P::GrOffsetMin, P::GrOffsetMax, P::GrBlurT, P::GrBlurF, P::GrSnap, P::GrTune,
     ],
 };
 
@@ -197,7 +198,14 @@ pub fn summary(ui: &SpiderUi, v: impl Fn(P) -> f32) -> [String; 2] {
         if tune > 0.0 || v(P::GrSnap) >= 0.5 {
             second = format!("×{} · {}st · {}", range(&v, P::GrRepeatsMin, P::GrRepeatsMax), range(&v, P::GrOffsetMin, P::GrOffsetMax), key());
         }
-        [format!("{} · {}ms × {}st", arms(&v, P::GrArmsMin, P::GrArmsMax), range(&v, P::GrWidthMin, P::GrWidthMax), range(&v, P::GrHeightMin, P::GrHeightMax)), second]
+        let mut first = format!("{} · {}ms × {}st", arms(&v, P::GrArmsMin, P::GrArmsMax), range(&v, P::GrWidthMin, P::GrWidthMax), range(&v, P::GrHeightMin, P::GrHeightMax));
+        let (r0, r1) = (v(P::GrReachMin).min(v(P::GrReachMax)), v(P::GrReachMin).max(v(P::GrReachMax)));
+        if r1 > 0.0 {
+            let s = |ms: f32| if ms == 0.0 { "0".to_string() } else { format!("{}", (ms / 100.0).round() / 10.0) };
+            let back = if (r1 - r0).abs() < 1.0 { s(r1) } else { format!("{}–{}", s(r0), s(r1)) };
+            first = format!("{first} · {back}s back");
+        }
+        [first, second]
     } else {
         let blend = specs::choice_name(SPIDER_BLENDS, v(P::FzBlend));
         let second = if tune > 0.0 { format!("{} {:.0}%", key(), tune * 100.0) } else { format!("{blend} · {}ms", range(&v, P::FzWidthMin, P::FzWidthMax)) };
@@ -528,6 +536,12 @@ mod tests {
         };
         assert_eq!(summary(&GRANULAR, v), ["1 arm · 60ms × 6st", "×3 every 40–400ms · +5st"]);
         assert_eq!(summary(&FREEZE, v), ["1 arm · 4st · 0.5s", "A Minor 50%"]);
+        let reach = |p| match p {
+            P::GrReachMin => 1000.0,
+            P::GrReachMax => 2500.0,
+            p => specs::spec(p).default,
+        };
+        assert_eq!(summary(&GRANULAR, reach)[0], "2–4 arms · 60ms × 6st · 1–2.5s back");
         let snapped = |p| if p == P::GrSnap { 1.0 } else { v(p) };
         assert_eq!(summary(&GRANULAR, snapped)[1], "×3 · +5st · A Minor");
     }

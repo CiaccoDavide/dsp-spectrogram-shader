@@ -154,9 +154,19 @@ fn snapshot_survives_a_window_switch() {
     p.set_delay_now(FFT); // classic
     run(&mut p, &u, &sine(440.0, 0.5));
     p.request_snapshot();
-    let (e1, c1) = run(&mut p, &u, &silence(1.0));
+    // the level is what you hear: the audio's energy over the second half of each second
+    let heard = |p: &mut SpectralProcessor| {
+        let mut buf = silence(1.0);
+        let mut last = Vec::new();
+        p.process_block(&mut buf, &u, &mut |_, o| {
+            last.clear();
+            last.extend_from_slice(&o.mag);
+        });
+        (buf[buf.len() / 2..].iter().map(|x| x * x).sum::<f32>(), last)
+    };
+    let (e1, c1) = heard(&mut p);
     p.set_delay(128); // switch to low-delay
-    let (e2, c2) = run(&mut p, &u, &silence(1.0));
+    let (e2, c2) = heard(&mut p);
     let peak = |c: &[f32]| c.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).unwrap().0;
     assert_eq!(peak(&c1), peak(&c2), "pitch moved");
     let db = 10.0 * (e2 / e1).log10();

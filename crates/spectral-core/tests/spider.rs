@@ -1,5 +1,7 @@
 //! The granular spider: off is the identity, copies land where and when the
 //! settings say, blur spreads them, and feedback can't run away.
+mod common;
+use common::{loudest, share_at, sounding};
 use spectral_core::scale::Key;
 use spectral_core::{SpectralProcessor, SpiderBlend, SpiderParams, SpiderTrace, Uniforms};
 use std::f32::consts::TAU;
@@ -293,4 +295,114 @@ fn traces_give_the_exact_areas_and_link_copies_to_their_source() {
     for w in copies.windows(2) {
         assert!((w[1].lead_s - w[0].lead_s - 0.2).abs() < 1e-3, "{} then {}", w[0].lead_s, w[1].lead_s);
     }
+}
+
+/// A copy sounds as it is drawn: a 150 ms tone copied once into silence, `off` semitones
+/// away. Returns the copy's loudness against the source's and against its own picture
+/// (both in dB), and the share of its audio at the target pitches.
+fn copy_as_heard(fft: usize, parts: &[f32], off: f32) -> (f32, f32, f32) {
+    let p = SpiderParams {
+        height_st: (6.0, 6.0),
+        repeats: (1.0, 1.0),
+        dist_ms: (500.0, 500.0),
+        offset_st: (off, off),
+        ..echoes()
+    };
+    let u = Uniforms { diffusion: 0.0, ..base(p) };
+    let secs = 2.2;
+    let s: Vec<f32> = (0..(secs * FS) as usize)
+        .map(|i| {
+            let t = i as f32 / FS;
+            if (0.88..1.03).contains(&t) {
+                parts.iter().map(|h| (TAU * h * t).sin()).sum::<f32>() * 0.5 / parts.len() as f32
+            } else {
+                0.0
+            }
+        })
+        .collect();
+    let mut p = SpectralProcessor::new(fft, FS);
+    p.set_delay_now(fft);
+    let mut out = s.clone();
+    let mut cols = Vec::new();
+    for chunk in out.chunks_mut(256) {
+        p.process_block(chunk, &u, &mut |_, o| cols.push(o.mag.clone()));
+    }
+    let runs = sounding(&out);
+    assert_eq!(runs.len(), 2, "fft {fft}, offset {off}: the source and one copy, got {runs:?}");
+    let (src, copy) = (runs[0], runs[1]);
+    // the strongest column while each one plays (columns lead the audio by the window)
+    let fps = cols.len() as f32 / secs;
+    let col_level = |(a, b): (usize, usize)| {
+        let at = |n: usize| ((((n as f32 - fft as f32) / FS) * fps).max(0.0) as usize).min(cols.len() - 1);
+        cols[at(a)..=at(b)].iter().map(|c| c.iter().map(|m| m * m).sum::<f32>()).fold(0.0, f32::max).sqrt()
+    };
+    let db = |x: f32| 20.0 * x.max(1e-12).log10();
+    let heard = db(loudest(&out[copy.0..copy.1])) - db(loudest(&out[src.0..src.1]));
+    let drawn = db(col_level(copy)) - db(col_level(src));
+    let ratio = 2f32.powf(off / 12.0);
+    let targets: Vec<f32> = parts.iter().map(|h| h * ratio).collect();
+    (heard, heard - drawn, share_at(&out[copy.0 + 960..copy.1 - 960], FS, &targets))
+}
+
+#[test]
+fn a_copy_sounds_as_loud_and_as_pitched_as_it_looks() {
+    for fft in [1024, 4096] {
+        for off in [-12.0, 0.0, 12.0, 24.0] {
+            let (heard, vs_drawn, clean) = copy_as_heard(fft, &[1000.0], off);
+            assert!(heard.abs() < 2.0, "fft {fft}, offset {off}: the copy is {heard:+.1} dB against its source");
+            assert!(vs_drawn.abs() < 1.5, "fft {fft}, offset {off}: heard {vs_drawn:+.1} dB against how it is drawn");
+            assert!(clean > 0.95, "fft {fft}, offset {off}: only {clean:.2} of the copy is at its pitch");
+        }
+    }
+    // three partials 70-80 Hz apart: resolved at 4096, so each comes back clean
+    for off in [-12.0, 12.0, 24.0] {
+        let (heard, vs_drawn, clean) = copy_as_heard(4096, &[1000.0, 1070.0, 1150.0], off);
+        assert!(heard.abs() < 2.0 && vs_drawn.abs() < 1.5 && clean > 0.95, "chord, offset {off}: {heard:+.1} dB, {vs_drawn:+.1} dB vs drawn, clean {clean:.2}");
+    }
+}
+
+/// Reach: a grab two seconds after a note can still take it, from where it is in the
+/// picture, and play it back now at its level and pitch. Without reach it finds silence.
+#[test]
+fn reach_takes_a_fragment_from_seconds_ago() {
+    let run = |reach: f32| {
+        let p = SpiderParams {
+            width_ms: (150.0, 150.0),
+            height_st: (6.0, 6.0),
+            repeats: (1.0, 1.0),
+            dist_ms: (300.0, 300.0),
+            reach_ms: (reach, reach),
+            ..echoes()
+        };
+        let u = Uniforms { diffusion: 0.0, ..base(p) };
+        // a 150 ms tone from 0.2 s; the spider grabs once a second, at 1 s and 2 s
+        let s: Vec<f32> = (0..(2.8 * FS) as usize)
+            .map(|i| {
+                let t = i as f32 / FS;
+                if (0.2..0.35).contains(&t) { 0.25 * (TAU * 1000.0 * t).sin() } else { 0.0 }
+            })
+            .collect();
+        let mut p = SpectralProcessor::new(4096, FS);
+        p.set_delay_now(4096);
+        let mut out = s.clone();
+        for chunk in out.chunks_mut(256) {
+            p.process_block(chunk, &u, &mut |_, _| {});
+        }
+        out
+    };
+    // the grab at 2 s reaching 1.65 s back ends its 150 ms fragment where the tone ends
+    let out = run(1650.0);
+    let runs = sounding(&out);
+    assert_eq!(runs.len(), 2, "the tone and one copy from 1.65 s back: {runs:?}");
+    let (src, copy) = (runs[0], runs[1]);
+    let at = copy.0 as f32 / FS;
+    assert!((2.0..2.4).contains(&at), "the copy lands Dist after the grab, not after the source: {at} s");
+    let db = |x: f32| 20.0 * x.max(1e-12).log10();
+    let heard = db(loudest(&out[copy.0..copy.1])) - db(loudest(&out[src.0..src.1]));
+    let clean = share_at(&out[copy.0 + 960..copy.1 - 960], FS, &[1000.0]);
+    eprintln!("reach: copy at {at:.2} s, {heard:+.1} dB against the tone, clean {clean:.3}");
+    assert!(heard.abs() < 2.0, "{heard:+.1} dB");
+    assert!(clean > 0.95, "{clean}");
+    // without reach the same grabs only find silence
+    assert_eq!(sounding(&run(0.0)).len(), 1, "no copy without reach");
 }

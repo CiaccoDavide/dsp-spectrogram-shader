@@ -24,7 +24,7 @@ pub const SOURCE: &str = "clicks";
 /// The base every showcase starts from: a short, wet-only tail, so the clicks stay
 /// apart and the picture shows the effect rather than the dry signal.
 fn base(name: &str, rack: &[&str]) -> Preset {
-    Preset::init(name).with(Decay, 0.4).with(Mix, 1.0).order(rack)
+    Preset::tight(name).with(Decay, 0.4).with(Mix, 1.0).order(rack)
 }
 
 fn show(name: &'static str, card: &'static str, caption: &'static str, rack: &[&str], set: &[(P, f32)]) -> Showcase {
@@ -47,6 +47,10 @@ pub fn all() -> Vec<Showcase> {
         show("fold", "Fold", "Fold 3×, Shape 100% (saw), Floor −60 dB, Decay 1 s", &["fold"], &[(Fold, 3.0), (FoldShape, 1.0), (FoldFloor, -60.0), (Decay, 1.0)]),
         show("dither", "Dither", "Dither 100%, 2 levels, Decay 1 s", &["dither"], &[(Dither, 1.0), (DitherLevels, 2.0), (Decay, 1.0)]),
         show("scanlines", "Scanlines", "Depth 100%, 1.5 lines/oct, Width 30%, Scroll +0.5 Hz, Decay 2 s", &["scanlines"], &[(Scan, 1.0), (ScanLines, 1.5), (ScanWidth, 0.3), (ScanRate, 0.5), (Decay, 2.0)]),
+        show("stack", "Stack", "3 copies, +12 st, −6 dB each, Decay 1.5 s", &["stack"], &[(StackCopies, 3.0), (StackInterval, 12.0), (StackFalloff, -6.0), (Decay, 1.5)]),
+        show("stutter", "Stutter", "Length 333 ms × 2 repeats, +5 st per repeat, Decay 0.4 s", &["stutter"], &[(StutLen, 333.0), (StutRepeats, 2.0), (StutStep, 5.0), (Decay, 0.4)]),
+        show("partials", "Partials", "Count 8, Balance +1 (partials only), Smooth 30%, Decay 1.5 s", &["partials"], &[(PartCount, 8.0), (PartBalance, 1.0), (Decay, 1.5)]),
+        show("kaleidoscope", "Kaleidoscope", "Mix 80%, Center 500 Hz, Width 1 oct, Mirror on, Decay 1.5 s", &["kaleidoscope"], &[(KalMix, 0.8), (KalCenter, 500.0), (KalWidth, 1.0), (Decay, 1.5)]),
         show(
             "granular",
             "Granular",
