@@ -2,7 +2,11 @@
 //!
 //! ```text
 //! cargo run --release -p spectromorph_demos -- [OUT_DIR]     # default: docs/media
+//! cargo run --release -p spectromorph_demos -- --manual [OUT_DIR]   # default: docs/manual/fx
 //! ```
+//!
+//! `--manual` draws the click track dry and through each module's showcase
+//! (`spectromorph::showcase`), for the manual's before/after pictures.
 //!
 //! Every sample is one of the synthesized demo sources (`spectromorph::demo`)
 //! played through the real engine with a factory preset, exactly as the plugin
@@ -11,7 +15,7 @@
 use realfft::RealFftPlanner;
 use spectromorph::presets::{factory, Preset};
 use spectromorph::ui::Palette;
-use spectromorph::{demo, Engine, Triggers};
+use spectromorph::{demo, showcase, Engine, Triggers};
 use std::f32::consts::PI;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -21,6 +25,10 @@ const SECONDS: f32 = 10.0;
 const BLOCK: usize = 512;
 const IMG_W: usize = 960;
 const IMG_H: usize = 220;
+/// The manual's before/after pictures: 6 s of the click track.
+const MANUAL_W: usize = 640;
+const MANUAL_H: usize = 200;
+const MANUAL_SECONDS: f32 = 6.0;
 const MIN_HZ: f32 = 30.0;
 const MAX_HZ: f32 = 18_000.0;
 /// Lower than the app's -96 dB would show window leakage as texture; -75 reads cleaner in print.
@@ -136,7 +144,7 @@ fn to_mp3(wav: &Path, mp3: &Path) -> bool {
 }
 
 /// A log-frequency spectrogram of `x` in the app's Magma palette.
-fn spectrogram_png(path: &Path, x: &[f32]) {
+fn spectrogram_png(path: &Path, x: &[f32], img_w: usize, img_h: usize) {
     let n = 2048;
     let mut planner = RealFftPlanner::<f32>::new();
     let fft = planner.plan_fft_forward(n);
@@ -145,30 +153,30 @@ fn spectrogram_png(path: &Path, x: &[f32]) {
     let mut buf = fft.make_input_vec();
     let mut spec = fft.make_output_vec();
     let lut = Palette::Magma.lut();
-    let hop = x.len().saturating_sub(n) as f32 / (IMG_W - 1) as f32;
+    let hop = x.len().saturating_sub(n) as f32 / (img_w - 1) as f32;
     let hz_to_bin = n as f32 / SR;
-    let mut img = vec![0u8; IMG_W * IMG_H * 3];
-    for col in 0..IMG_W {
+    let mut img = vec![0u8; img_w * img_h * 3];
+    for col in 0..img_w {
         let start = (col as f32 * hop) as usize;
         for (i, b) in buf.iter_mut().enumerate() {
             *b = x.get(start + i).copied().unwrap_or(0.0) * window[i];
         }
         fft.process(&mut buf, &mut spec).unwrap();
-        for row in 0..IMG_H {
+        for row in 0..img_h {
             // each row covers a log-spaced band; take its loudest bin (at least one)
-            let f0 = MIN_HZ * (MAX_HZ / MIN_HZ).powf(row as f32 / IMG_H as f32);
-            let f1 = MIN_HZ * (MAX_HZ / MIN_HZ).powf((row + 1) as f32 / IMG_H as f32);
+            let f0 = MIN_HZ * (MAX_HZ / MIN_HZ).powf(row as f32 / img_h as f32);
+            let f1 = MIN_HZ * (MAX_HZ / MIN_HZ).powf((row + 1) as f32 / img_h as f32);
             let (b0, b1) = ((f0 * hz_to_bin) as usize, ((f1 * hz_to_bin) as usize).max((f0 * hz_to_bin) as usize + 1));
             let m = spec[b0..b1.min(spec.len())].iter().map(|c| c.norm()).fold(0.0f32, f32::max);
             let db = 20.0 * (m / gain).max(1e-9).log10();
             let idx = (((db - DB_FLOOR) / -DB_FLOOR).clamp(0.0, 1.0) * 255.0) as usize;
             let c = lut[idx];
-            let at = ((IMG_H - 1 - row) * IMG_W + col) * 3;
+            let at = ((img_h - 1 - row) * img_w + col) * 3;
             img[at..at + 3].copy_from_slice(&[c.r(), c.g(), c.b()]);
         }
     }
     let file = std::fs::File::create(path).expect("create png");
-    let mut enc = png::Encoder::new(std::io::BufWriter::new(file), IMG_W as u32, IMG_H as u32);
+    let mut enc = png::Encoder::new(std::io::BufWriter::new(file), img_w as u32, img_h as u32);
     enc.set_color(png::ColorType::Rgb);
     enc.set_depth(png::BitDepth::Eight);
     enc.write_header().unwrap().write_image_data(&img).unwrap();
@@ -181,8 +189,43 @@ fn check_coverage(presets: &[Preset]) {
     }
 }
 
+/// The click track dry and through every showcase, not normalized, so level changes show.
+fn manual(out: &Path) {
+    std::fs::create_dir_all(out).expect("create output dir");
+    let input = demo::source(showcase::SOURCE, SR, MANUAL_SECONDS).expect("known source");
+    let path = out.join("clicks-dry.png");
+    spectrogram_png(&path, &input, MANUAL_W, MANUAL_H);
+    // the settings captions, for scripts/manual_modules.py
+    let json: Vec<String> = showcase::all()
+        .iter()
+        .map(|s| format!("  {{\"name\": \"{}\", \"card\": \"{}\", \"after\": \"{}\", \"dry_before\": {}}}", s.name, s.card, s.caption, s.before().is_none()))
+        .collect();
+    std::fs::write(out.join("showcases.json"), format!("[\n{}\n]\n", json.join(",\n"))).expect("write showcases.json");
+    for s in showcase::all() {
+        let (l, r) = process(&input, &s.sound, s.snapshots);
+        let mono: Vec<f32> = l.iter().zip(&r).map(|(a, b)| 0.5 * (a + b)).collect();
+        spectrogram_png(&out.join(format!("{}-after.png", s.name)), &mono, MANUAL_W, MANUAL_H);
+        let before = match s.before() {
+            Some(p) => {
+                let (l, r) = process(&input, &p, &[]);
+                l.iter().zip(&r).map(|(a, b)| 0.5 * (a + b)).collect()
+            }
+            None => input.clone(),
+        };
+        spectrogram_png(&out.join(format!("{}-before.png", s.name)), &before, MANUAL_W, MANUAL_H);
+        // one "name:card title" line per showcase, read by scripts/build-manual-media.sh
+        println!("{}:{}", s.name, s.card);
+    }
+}
+
 fn main() {
-    let out: PathBuf = std::env::args().nth(1).map(PathBuf::from).unwrap_or_else(|| "docs/media".into());
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("--manual") {
+        args.remove(0);
+        manual(&args.first().map(PathBuf::from).unwrap_or_else(|| "docs/manual/fx".into()));
+        return;
+    }
+    let out: PathBuf = args.first().map(PathBuf::from).unwrap_or_else(|| "docs/media".into());
     std::fs::create_dir_all(&out).expect("create output dir");
     let tmp = std::env::temp_dir().join("spectromorph-demos");
     std::fs::create_dir_all(&tmp).unwrap();
@@ -199,7 +242,7 @@ fn main() {
         };
         finish(&mut l, &mut r);
         let mono: Vec<f32> = l.iter().zip(&r).map(|(a, b)| 0.5 * (a + b)).collect();
-        spectrogram_png(&out.join(format!("{}.png", s.stem)), &mono);
+        spectrogram_png(&out.join(format!("{}.png", s.stem)), &mono, IMG_W, IMG_H);
         let wav = tmp.join(format!("{}.wav", s.stem));
         write_wav(&wav, &l, &r);
         let mp3 = out.join(format!("{}.mp3", s.stem));

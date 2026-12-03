@@ -27,7 +27,7 @@ fn usage() -> ! {
         "usage: spectromorph_live [--list] [--input NAME] [--output NAME] [--sample-rate HZ] \
          [--period FRAMES] [--latency-ms MS]\n\
          \x20      spectromorph_live --demo guitar|synth|drums [--preset NAME] [--palette NAME] [--snap S,S..] \
-         [--mute-first] [--add-menu] [--screenshot PNG] [--after SECONDS]\n\
+         [--mute-first] [--add-menu] [--showcase NAME] [--card TITLE] [--screenshot PNG] [--after SECONDS]\n\
          Device names can be partial (case-insensitive). Without them, the system defaults are used."
     );
     std::process::exit(2)
@@ -60,6 +60,18 @@ fn parse_args() -> (audio::Options, f32, Option<demo_mode::DemoScript>) {
             }
             "--mute-first" => demo.get_or_insert_with(Default::default).mute_first = true,
             "--add-menu" => demo.get_or_insert_with(Default::default).add_menu = true,
+            "--showcase" => {
+                let name = val();
+                let Some(show) = spectromorph::showcase::find(&name) else {
+                    eprintln!("no showcase '{name}'");
+                    usage()
+                };
+                let d = demo.get_or_insert_with(Default::default);
+                d.source = spectromorph::showcase::SOURCE.into();
+                d.snapshots = show.snapshots.to_vec();
+                d.showcase = Some(name);
+            }
+            "--card" => demo.get_or_insert_with(Default::default).card = Some(val()),
             "--screenshot" => demo.get_or_insert_with(Default::default).screenshot = Some(val().into()),
             "--after" => demo.get_or_insert_with(Default::default).after = val().parse().unwrap_or_else(|_| usage()),
             _ => usage(),
@@ -136,6 +148,10 @@ impl App {
                 }
                 None => eprintln!("no preset named '{name}'"),
             }
+        }
+        if let Some(show) = script.showcase.as_deref().and_then(spectromorph::showcase::find) {
+            self.shared.load(&show.sound);
+            self.gui.loop_fx = show.sound.chain.uses_loop();
         }
         if let Some(pal) = script.palette.as_deref().and_then(|n| ui::Palette::ALL.into_iter().find(|p| p.name().eq_ignore_ascii_case(n))) {
             self.gui.view.set_palette(pal);
@@ -324,7 +340,7 @@ impl eframe::App for App {
         }
         ui::draw(ctx, &LiveAccess(&self.shared), &mut self.gui, footer);
         if let Some(script) = &self.demo {
-            demo_mode::screenshot_step(ctx, script, self.started, &mut self.screenshot_requested);
+            demo_mode::screenshot_step(ctx, script, self.started, &mut self.screenshot_requested, &self.gui.card_rects());
         }
 
         if rescan {

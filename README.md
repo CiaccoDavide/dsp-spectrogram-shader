@@ -12,7 +12,7 @@ Play a guitar or synth through it, and motion-blur, glow, pixelate, mirror and f
 [![Platform](https://img.shields.io/badge/macOS-arm64%20%C2%B7%20x86__64-lightgrey?logo=apple)](#getting-started)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**[📖 Owner's Manual (PDF)](docs/Spectromorph-Manual.pdf)**
+**📖 Owner's Manual: [PDF](docs/Spectromorph-Manual.pdf) · [Markdown](docs/MANUAL.md)**
 
 <img src="docs/media/screenshot-main.png" alt="Spectromorph: the Cathedral preset on a fingerpicked guitar, with two frozen snapshots (one muted)" width="900">
 
@@ -458,7 +458,8 @@ cargo build -p spectromorph --features assert_process_allocs # panic if process(
 
 ```sh
 ./scripts/build-icon.sh                              # assets/icon/*.png + Spectromorph.icns from icon-source.png (needs ImageMagick)
-./scripts/build-manual.sh                            # docs/Spectromorph-Manual.pdf from docs/manual/manual.html (needs Chrome)
+./scripts/build-manual-media.sh                      # the manual's card screenshots and click-track spectrograms (docs/manual/fx)
+./scripts/build-manual.sh                            # fills chapter 5 and docs/MANUAL.md, then prints docs/Spectromorph-Manual.pdf (needs Chrome)
 cargo run --release -p spectromorph_demos            # docs/media/*.mp3 + *.png (needs lame or ffmpeg)
 cargo run --release -p spectromorph_live -- --demo guitar --preset Cathedral --palette Magma \
     --snap 1.6,2.8 --mute-first --screenshot docs/media/screenshot-main.png --after 6.5
@@ -487,8 +488,10 @@ crates/
   live/            standalone app: cpal I/O with an elastic buffer, device and channel pickers, demo mode
   demos/           renders the README's sound samples and spectrograms
 assets/icon/       the app icon: source image, PNGs and .icns (scripts/build-icon.sh)
-docs/manual/       the owner's manual source (HTML, printed to docs/Spectromorph-Manual.pdf)
-scripts/           install-macos.sh, validate.sh, build-manual.sh, build-icon.sh
+docs/manual/       the owner's manual source (HTML, printed to docs/Spectromorph-Manual.pdf); fx/ holds its per-module pictures
+docs/MANUAL.md     the owner's manual in Markdown
+scripts/           install-macos.sh, validate.sh, build-manual.sh, build-manual-media.sh, build-icon.sh,
+                   manual_modules.py (chapter 5 of both manuals), number_manual.py (page numbers)
 xtask/             nih-plug bundler (cargo xtask bundle …)
 ```
 

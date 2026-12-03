@@ -80,13 +80,13 @@ impl Preset {
         Self { name: name.into(), values: SPECS.iter().map(|s| s.default).collect(), blend_sum: false, fft_index: 1, chain: ChainOrder::default() }
     }
 
-    fn with(mut self, p: P, v: f32) -> Self {
+    pub(crate) fn with(mut self, p: P, v: f32) -> Self {
         let i = specs::index(p);
         self.values[i] = v.clamp(SPECS[i].min, SPECS[i].max);
         self
     }
 
-    fn fft(mut self, size: usize) -> Self {
+    pub(crate) fn fft(mut self, size: usize) -> Self {
         self.fft_index = FFT_SIZES.iter().position(|&n| n == size).unwrap_or(1);
         self
     }
@@ -97,7 +97,7 @@ impl Preset {
     }
 
     /// Set the image-effect order by unit name (see [`spectral_core::order::NAMES`]).
-    fn order(mut self, names: &[&str]) -> Self {
+    pub(crate) fn order(mut self, names: &[&str]) -> Self {
         self.chain = ChainJson { order: names.iter().map(|n| n.to_string()).collect(), ..Default::default() }.to_order();
         self
     }

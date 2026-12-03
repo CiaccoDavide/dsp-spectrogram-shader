@@ -1,8 +1,11 @@
 #!/bin/sh
-# Render docs/manual/manual.html to docs/Spectromorph-Manual.pdf with headless Chrome,
+# Fill the generated parts of the manual (chapter 5 and docs/MANUAL.md, see scripts/manual_modules.py),
+# number the pages, then render docs/manual/manual.html to docs/Spectromorph-Manual.pdf with headless Chrome,
 # then recompress the images with Ghostscript when it is installed (9 MB -> 2 MB).
 set -e
 cd "$(dirname "$0")/.."
+python3 scripts/manual_modules.py
+python3 scripts/number_manual.py
 CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 OUT="$PWD/docs/Spectromorph-Manual.pdf"
 RAW="$(mktemp -t manual).pdf"

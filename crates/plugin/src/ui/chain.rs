@@ -84,6 +84,25 @@ pub struct ChainUi {
     post_zone: Option<Rect>,
     /// The "+" slot, when shown.
     add_slot: Option<Rect>,
+    /// The fixed cards drawn this frame, by title.
+    fixed: Vec<(&'static str, Rect)>,
+}
+
+impl ChainUi {
+    /// Every card drawn this frame, by title (fixed cards and image effects).
+    pub fn card_rects(&self) -> impl Iterator<Item = (&'static str, Rect)> + '_ {
+        self.fixed.iter().copied().chain(self.units.iter().map(|&(id, r, _)| (UNIT_CARDS[id as usize].title, r)))
+    }
+}
+
+/// The knobs on the card titled `title`.
+pub fn card_params(title: &str) -> &'static [P] {
+    [&FEEDBACK, &TIME_BLUR, &FREEZE, &OUTPUT].into_iter().chain(UNIT_CARDS.iter()).find(|c| c.title == title).map_or(&[], |c| c.params)
+}
+
+/// Every card title, fixed cards first.
+pub fn card_titles() -> Vec<&'static str> {
+    [FEEDBACK.title, TIME_BLUR.title, FREEZE.title, OUTPUT.title].into_iter().chain(UNIT_CARDS.iter().map(|c| c.title)).collect()
 }
 
 /// Put `id` at index `k` among the units on the same side (loop or post), not counting itself.
@@ -255,6 +274,7 @@ pub fn modules(ui: &mut egui::Ui, acc: &impl ParamAccess, gui: &mut Gui) {
     gui.chain_ui.loop_zone = None;
     gui.chain_ui.post_zone = None;
     gui.chain_ui.add_slot = None;
+    gui.chain_ui.fixed.clear();
     let bracket_loop = ui.painter().add(Shape::Noop);
     let bracket_post = ui.painter().add(Shape::Noop);
 
@@ -264,8 +284,10 @@ pub fn modules(ui: &mut egui::Ui, acc: &impl ParamAccess, gui: &mut Gui) {
         .with_layout(Layout::left_to_right(Align::Min), |ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             let first = fixed_card(ui, acc, &FEEDBACK);
+            gui.chain_ui.fixed.push((FEEDBACK.title, first));
             arrow(ui, first.height());
             let blur = fixed_card(ui, acc, &TIME_BLUR);
+            gui.chain_ui.fixed.push((TIME_BLUR.title, blur));
             let mut loop_right = blur.right();
             if gui.loop_fx {
                 arrow(ui, blur.height());
@@ -288,11 +310,13 @@ pub fn modules(ui: &mut egui::Ui, acc: &impl ParamAccess, gui: &mut Gui) {
             loop_right = loop_right.max(back.right());
             let bracket = Rect::from_min_max(first.min - vec2(6.0, 6.0), pos2(loop_right + 4.0, first.bottom() + 6.0));
             arrow(ui, first.height());
-            fixed_card(ui, acc, &FREEZE);
+            let freeze = fixed_card(ui, acc, &FREEZE);
+            gui.chain_ui.fixed.push((FREEZE.title, freeze));
             down_arrow(ui, first.height());
             let room = ui.available_width() - card_width(ui, &OUTPUT);
             ui.add_space(room.max(ARROW_W));
-            fixed_card(ui, acc, &OUTPUT);
+            let output = fixed_card(ui, acc, &OUTPUT);
+            gui.chain_ui.fixed.push((OUTPUT.title, output));
             bracket
         })
         .inner;
@@ -680,6 +704,21 @@ mod tests {
         frame(ctx, acc, gui, vec![Event::PointerMoved(at), press(true)]);
         frame(ctx, acc, gui, vec![press(false)]);
         frame(ctx, acc, gui, vec![]);
+    }
+
+    #[test]
+    fn every_visible_card_records_its_rect() {
+        let ctx = egui::Context::default();
+        let acc = Fake::default();
+        let mut gui = Gui::default();
+        frame(&ctx, &acc, &mut gui, vec![]);
+        frame(&ctx, &acc, &mut gui, vec![]);
+        let rects = gui.card_rects();
+        let titles: Vec<_> = rects.iter().map(|r| r.0).collect();
+        for t in ["Feedback", "Time blur", "Freeze", "Output", "Edges", "Shape", "Pixelate", "Posterize", "Geometry", "Glow"] {
+            assert!(titles.contains(&t), "{t} missing");
+        }
+        assert!(rects.iter().all(|r| r.1.width() > 40.0 && r.1.height() > 40.0));
     }
 
     #[test]

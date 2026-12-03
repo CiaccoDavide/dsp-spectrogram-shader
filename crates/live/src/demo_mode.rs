@@ -27,6 +27,10 @@ pub struct DemoScript {
     pub mute_first: bool,
     /// Hold the image-effect rack's "+" menu open.
     pub add_menu: bool,
+    /// A module showcase (`spectromorph::showcase`) to play instead of a preset.
+    pub showcase: Option<String>,
+    /// Crop the screenshot to the card with this title.
+    pub card: Option<String>,
     pub screenshot: Option<PathBuf>,
     /// Seconds before the screenshot.
     pub after: f32,
@@ -82,7 +86,7 @@ pub fn start(script: &DemoScript, shared: Arc<Shared>, columns: rtrb::Producer<C
 
 /// Ask for a screenshot once `after` seconds have passed, save it when it arrives,
 /// then close the window. Returns true once the screenshot has been saved.
-pub fn screenshot_step(ctx: &egui::Context, script: &DemoScript, started: Instant, requested: &mut bool) {
+pub fn screenshot_step(ctx: &egui::Context, script: &DemoScript, started: Instant, requested: &mut bool, cards: &[(&str, egui::Rect)]) {
     let Some(path) = &script.screenshot else { return };
     if !*requested && started.elapsed().as_secs_f32() >= script.after {
         ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
@@ -94,13 +98,33 @@ pub fn screenshot_step(ctx: &egui::Context, script: &DemoScript, started: Instan
             _ => None,
         })
     });
-    if let Some(image) = shot {
+    if let Some(mut image) = shot {
+        if let Some(title) = &script.card {
+            match cards.iter().find(|c| c.0.eq_ignore_ascii_case(title)) {
+                Some(&(_, rect)) => image = std::sync::Arc::new(crop(&image, rect.expand(3.0), ctx.pixels_per_point())),
+                None => eprintln!("no card titled '{title}' on screen"),
+            }
+        }
         match save_png(path, &image) {
             Ok(()) => println!("saved {}", path.display()),
             Err(e) => eprintln!("screenshot: {e}"),
         }
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
+}
+
+/// The part of `img` (in pixels) under `rect` (in points).
+fn crop(img: &egui::ColorImage, rect: egui::Rect, ppp: f32) -> egui::ColorImage {
+    let [w, h] = img.size;
+    let x0 = ((rect.left() * ppp).round().max(0.0) as usize).min(w);
+    let y0 = ((rect.top() * ppp).round().max(0.0) as usize).min(h);
+    let x1 = ((rect.right() * ppp).round().max(0.0) as usize).clamp(x0, w);
+    let y1 = ((rect.bottom() * ppp).round().max(0.0) as usize).clamp(y0, h);
+    let mut pixels = Vec::with_capacity((x1 - x0) * (y1 - y0));
+    for y in y0..y1 {
+        pixels.extend_from_slice(&img.pixels[y * w + x0..y * w + x1]);
+    }
+    egui::ColorImage { size: [x1 - x0, y1 - y0], pixels }
 }
 
 fn save_png(path: &std::path::Path, img: &egui::ColorImage) -> Result<(), String> {

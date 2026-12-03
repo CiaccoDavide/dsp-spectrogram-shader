@@ -1,11 +1,12 @@
 //! Deterministic test instruments for demos, screenshots and listening tests:
-//! a plucked guitar (Karplus-Strong), detuned-saw synth stabs and a drum loop.
+//! a plucked guitar (Karplus-Strong), detuned-saw synth stabs, a drum loop and a
+//! metronome click track.
 //! All synthesized, so the repository ships no third-party audio.
 
 use std::f32::consts::TAU;
 
 /// The demo sources by name.
-pub const SOURCES: [&str; 3] = ["guitar", "synth", "drums"];
+pub const SOURCES: [&str; 4] = ["guitar", "synth", "drums", "clicks"];
 
 /// `seconds` of the named source at `sr`, played then followed by silence so
 /// tails are audible. `None` for an unknown name.
@@ -15,6 +16,7 @@ pub fn source(name: &str, sr: f32, seconds: f32) -> Option<Vec<f32>> {
         "guitar" => guitar(sr),
         "synth" => synth(sr),
         "drums" => drums(sr),
+        "clicks" => clicks(sr),
         _ => return None,
     };
     v.resize(len, 0.0);
@@ -168,6 +170,27 @@ pub fn drums(sr: f32) -> Vec<f32> {
         }
         for k in 0..8 {
             mix_in(&mut out, ((b0 + k as f32 * 0.5 * beat) * sr) as usize, &hat);
+        }
+    }
+    out
+}
+
+/// A metronome: 8 beats at 120 BPM, starting at 0.25 s. Each beat is a short impulse (a vertical line
+/// in the spectrogram) plus a decaying ping at 1 kHz, 1.5 kHz on the accented
+/// first beat of each bar (a horizontal dash), so both time and pitch effects show.
+pub fn clicks(sr: f32) -> Vec<f32> {
+    let beat = (0.5 * sr) as usize;
+    let ping_len = (0.08 * sr) as usize;
+    let start = beat / 2;
+    let mut out = vec![0.0f32; start + 8 * beat];
+    for b in 0..8 {
+        let at = start + b * beat;
+        let hz = if b % 4 == 0 { 1500.0 } else { 1000.0 };
+        out[at] += 0.8;
+        out[at + 1] += 0.8;
+        for i in 0..ping_len {
+            let t = i as f32 / sr;
+            out[at + i] += 0.4 * (-t / 0.015).exp() * (TAU * hz * t).sin();
         }
     }
     out

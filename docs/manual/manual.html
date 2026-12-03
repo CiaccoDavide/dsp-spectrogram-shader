@@ -133,6 +133,11 @@ td.r { white-space: nowrap; font-family: Menlo, monospace; font-size: 7.4pt; col
 svg text { font-family: "Helvetica Neue", Helvetica, sans-serif; }
 .fig { margin: 2mm 0 4mm; }
 .cap { font-size: 7.4pt; color: var(--mute); letter-spacing: .04em; margin-top: 1.2mm; }
+.fx-top { display: flex; align-items: center; gap: 5mm; margin: 0 0 2.6mm; }
+.fx-top img { height: 27mm; width: auto; max-width: 55%; border-radius: 1.5mm; flex: none; }
+.fx-top p { margin: 0; font-size: 8.6pt; }
+.ba { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin: 2.6mm 0 1mm; }
+.ba img { width: 100%; border-radius: 1mm; display: block; }
 .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
 .gallery img { width: 100%; border-radius: 1mm; display: block; }
 .feat { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm 6mm; }
@@ -166,15 +171,15 @@ svg text { font-family: "Helvetica Neue", Helvetica, sans-serif; }
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>Contents</span></div>
   <div class="chap"><div><div class="kicker">Before you start</div><h1>Contents</h1></div></div>
   <ul class="toc">
-    <li><span class="n">1</span><span class="d">Introduction<small>What Spectromorph is, main features, important notes</small></span><span class="p">3</span></li>
-    <li><span class="n">2</span><span class="d">Getting started<small>Installing the plug-ins, the live app, DAW compatibility</small></span><span class="p">5</span></li>
-    <li><span class="n">3</span><span class="d">Panel descriptions<small>Every control on the screen, numbered</small></span><span class="p">6</span></li>
-    <li><span class="n">4</span><span class="d">Signal flow<small>The order every spectrogram column goes through</small></span><span class="p">8</span></li>
-    <li><span class="n">5</span><span class="d">The sound modules<small>Feedback, Time blur, Freeze, the ten image effects, Output</small></span><span class="p">9</span></li>
-    <li><span class="n">6</span><span class="d">The effect chain<small>The rack: adding, removing and reordering effects, Loop FX</small></span><span class="p">14</span></li>
-    <li><span class="n">7</span><span class="d">Presets<small>The 31 factory presets, saving your own, the file format</small></span><span class="p">16</span></li>
-    <li><span class="n">8</span><span class="d">DAW and MIDI<small>Automation, MIDI implementation, tails, latency</small></span><span class="p">20</span></li>
-    <li><span class="n">9</span><span class="d">Appendix<small>Troubleshooting, specifications, parameter list</small></span><span class="p">22</span></li>
+    <li data-toc="1"><span class="n">1</span><span class="d">Introduction<small>What Spectromorph is, main features, important notes</small></span><span class="p">3</span></li>
+    <li data-toc="2"><span class="n">2</span><span class="d">Getting started<small>Installing the plug-ins, the live app, DAW compatibility</small></span><span class="p">5</span></li>
+    <li data-toc="3"><span class="n">3</span><span class="d">Panel descriptions<small>Every control on the screen, numbered</small></span><span class="p">6</span></li>
+    <li data-toc="4"><span class="n">4</span><span class="d">Signal flow<small>The order every spectrogram column goes through</small></span><span class="p">8</span></li>
+    <li data-toc="5"><span class="n">5</span><span class="d">The sound modules<small>Feedback, Time blur, Freeze, the ten image effects, Output</small></span><span class="p">9</span></li>
+    <li data-toc="6"><span class="n">6</span><span class="d">The effect chain<small>The rack: adding, removing and reordering effects, Loop FX</small></span><span class="p">17</span></li>
+    <li data-toc="7"><span class="n">7</span><span class="d">Presets<small>The 31 factory presets, saving your own, the file format</small></span><span class="p">19</span></li>
+    <li data-toc="8"><span class="n">8</span><span class="d">DAW and MIDI<small>Automation, MIDI implementation, tails, latency</small></span><span class="p">23</span></li>
+    <li data-toc="9"><span class="n">9</span><span class="d">Appendix<small>Troubleshooting, specifications, parameter list</small></span><span class="p">25</span></li>
   </ul>
 
   <h2>About this manual</h2>
@@ -184,12 +189,12 @@ svg text { font-family: "Helvetica Neue", Helvetica, sans-serif; }
     <li>Numbers in black circles, such as <span class="k">3</span>, refer to the panel pictures in chapter 3.</li>
     <li>Default values are given in brackets after each range, for example <i>0.1–30 s (3 s)</i>.</li>
   </ul>
-  <div class="note memo" data-label="MEMO"><p>The screenshots show the plug-in window. The live app adds a footer with the audio device pickers and a latency readout (see page 5); everything above the footer is identical.</p></div>
+  <div class="note memo" data-label="MEMO"><p>The screenshots show the plug-in window. The live app adds a footer with the audio device pickers and a latency readout (see page <span data-ref="live">5</span>); everything above the footer is identical.</p></div>
   <div class="pn">2</div>
 </section>
 
 <!-- ============================== 3: INTRODUCTION ============================== -->
-<section class="page odd">
+<section class="page odd" data-chapter="1">
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>1 · Introduction</span></div>
   <div class="tab t1">Intro</div>
   <div class="chap"><div class="num">1</div><div><div class="kicker">Introduction</div><h1>Sound, treated as an image</h1></div></div>
@@ -244,7 +249,7 @@ svg text { font-family: "Helvetica Neue", Helvetica, sans-serif; }
 </section>
 
 <!-- ============================== 5: GETTING STARTED ============================== -->
-<section class="page odd">
+<section class="page odd" data-chapter="2" data-anchor="live">
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>2 · Getting started</span></div>
   <div class="tab t2">Setup</div>
   <div class="chap"><div class="num">2</div><div><div class="kicker">Getting started</div><h1>Install and play</h1></div></div>
@@ -301,7 +306,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
 </section>
 
 <!-- ============================== 6: PANEL 1 ============================== -->
-<section class="page even">
+<section class="page even" data-chapter="3">
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>3 · Panel descriptions</span></div>
   <div class="tab t3">Panel</div>
   <div class="chap"><div class="num">3</div><div><div class="kicker">Panel descriptions</div><h1>The screen at a glance</h1></div></div>
@@ -368,7 +373,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
 </section>
 
 <!-- ============================== 8: SIGNAL FLOW ============================== -->
-<section class="page even">
+<section class="page even" data-chapter="4">
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>4 · Signal flow</span></div>
   <div class="tab t4">Flow</div>
   <div class="chap"><div class="num">4</div><div><div class="kicker">Signal flow</div><h1>Where the sound goes</h1></div></div>
@@ -417,7 +422,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <!-- route down to image fx -->
     <path class="ln" d="M570 101 H646 V208 H18 V262 H36" marker-end="url(#ar)"/>
     <rect x="28" y="226" width="420" height="60" rx="8" fill="#f8f7fb" stroke="#15131f" stroke-width="1.2"/>
-    <text x="38" y="239" class="tag">IMAGE FX · DEFAULT ORDER · DRAG TO REORDER</text>
+    <text x="38" y="239" class="tag">IMAGE FX · DEFAULT RACK · DRAG TO REORDER · + TO ADD</text>
     <rect x="38" y="249" width="58" height="26" rx="3" fill="#fff" stroke="#e4559c" stroke-width="1.8"/><text x="67" y="266" class="lb">Edges</text>
     <path class="ln" d="M96 262 H102" marker-end="url(#ar)"/>
     <rect x="104" y="249" width="58" height="26" rx="3" fill="#fff" stroke="#e4559c" stroke-width="1.8"/><text x="133" y="266" class="lb">Shape</text>
@@ -452,29 +457,74 @@ cargo run --release -p spectromorph_live -- --list</pre>
   <div class="pn">8</div>
 </section>
 
-<!-- ============================== 9: FEEDBACK + TIME BLUR ============================== -->
-<section class="page odd">
+<!-- ============================== 5: THE SOUND MODULES (scripts/manual_modules.py) ============================== -->
+<!-- BEGIN:modules -->
+<section class="page odd" data-chapter="5">
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>5 · The sound modules</span></div>
   <div class="tab t5">Modules</div>
   <div class="chap"><div class="num">5</div><div><div class="kicker">The sound modules</div><h1>The feedback loop</h1></div></div>
-  <p>The two cards inside the <b>Feedback loop</b> bracket shape the tail. Everything here runs again on every repeat, so small settings add up over time.</p>
-
+  <p>The two cards inside the <b>Feedback loop</b> bracket shape the tail. Everything there runs again on every repeat, so small settings add up over time. Freeze and Output sit after the loop.</p>
+  <p class="small">The pictures: a metronome click track (an impulse plus a short 1 kHz ping, 1.5 kHz on the first beat) played through a short, wet-only tail (Decay 0.4 s, Mix 100%, FFT 1024). <b>Before</b> has the module's own knobs at their defaults; <b>After</b> uses the settings on the card. Spectrograms span 6 s and 30 Hz–18 kHz.</p>
   <div class="mod"><span class="dot" style="background:var(--cyan)"></span><span class="name">Feedback</span><span class="where">Row 1 · in the loop</span></div><div class="rule"></div>
+  <div class="fx-top"><img src="fx/feedback-card.png" alt="The Feedback card"><p>Moves the tail around on every repeat: blurs it across frequency, slides it in pitch, or feeds an octave-up copy back in. In the picture each click's tail spreads, drifts upward and grows a ghost an octave higher.</p></div>
   <table>
-    <tr><th style="width:22%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
+    <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
     <tr><td class="n">Smear</td><td class="r">0–100% (0%)</td><td>Blurs the tail across frequency on every pass. Low values add a chorus-like shimmer; high values turn the tail into coloured noise.</td></tr>
     <tr><td class="n">Glide</td><td class="r">±24 st/s (0)</td><td>A diagonal blur: the tail drifts up (positive) or down (negative) in pitch, measured in semitones per second.</td></tr>
     <tr><td class="n">Shimmer</td><td class="r">0–100% (0%)</td><td>Feeds an octave-up copy back into the tail, so a ghost climbs out of it, octave after octave.</td></tr>
   </table>
+  <div class="ba">
+    <div><img src="fx/feedback-before.png" alt=""><div class="cap">Before: Feedback at its defaults</div></div>
+    <div><img src="fx/feedback-after.png" alt=""><div class="cap">After: Smear 40%, Glide +12 st/s, Shimmer 40%, Decay 1.5 s</div></div>
+  </div>
+  <div class="pn">9</div>
+</section>
 
-  <div class="mod"><span class="dot" style="background:var(--lav)"></span><span class="name">Time blur</span><span class="where">Row 1 · in the loop</span></div><div class="rule"></div>
+<section class="page even">
+  <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>5 · The sound modules</span></div>
+  <div class="tab t5">Modules</div>
+  <div class="mod" style="margin-top:0"><span class="dot" style="background:var(--lav)"></span><span class="name">Time blur</span><span class="where">Row 1 · in the loop</span></div><div class="rule"></div>
+  <div class="fx-top"><img src="fx/time-blur-card.png" alt="The Time blur card"><p>The reverb itself: a blur along the time axis. Each column of the spectrogram fades into the next, so every click grows a tail that falls 60 dB in <b>Decay</b> seconds, darker at the top with <b>Damping</b>.</p></div>
   <table>
-    <tr><th style="width:22%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
+    <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
     <tr><td class="n">Decay (RT60)</td><td class="r">0.1–30 s (3 s)</td><td>The time for the tail to fall by 60 dB: the length of the fade along the time axis. Under a second sounds like a room; above 10 s, like a cathedral or a pad.</td></tr>
     <tr><td class="n">Damping</td><td class="r">0–100% (30%)</td><td>High frequencies fade faster than low ones, like air and wall absorption. 0% keeps the tail bright.</td></tr>
     <tr><td class="n">Diffusion</td><td class="r">0–100% (100%)</td><td>The phase of the tail. At 0% each frequency keeps its exact phase and the tail rings like a tuned, metallic resonator. At 100% the phase is randomized and the tail becomes a smooth, dense wash, like a real room.</td></tr>
   </table>
+  <div class="ba">
+    <div><img src="fx/time-blur-before.png" alt=""><div class="cap">Before: the dry click track</div></div>
+    <div><img src="fx/time-blur-after.png" alt=""><div class="cap">After: Decay 2.5 s, Damping 60%, Diffusion 100%</div></div>
+  </div>
+  <div class="mod"><span class="dot" style="background:var(--ice)"></span><span class="name">Freeze</span><span class="where">Row 1 · after the loop</span></div><div class="rule"></div>
+  <div class="fx-top"><img src="fx/freeze-card.png" alt="The Freeze card"><p>A snapshot captures one column, magnitudes and each bin's true pitch, and plays it back on every frame, so it rings for as long as you like. In the picture, the column taken just after the first click becomes a steady band under the clicks that follow.</p></div>
+  <table>
+    <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
+    <tr><td class="n">Max</td><td class="r">1–8 (4)</td><td>How many snapshots are held at once. Taking one more releases the oldest.</td></tr>
+    <tr><td class="n">Level</td><td class="r">−30 to +6 dB (−3 dB)</td><td>The level of the snapshot layer.</td></tr>
+    <tr><td class="n">Release</td><td class="r">0.1–20 s (3 s)</td><td>Fade-out time when a snapshot is released or cleared.</td></tr>
+  </table>
+  <div class="ba">
+    <div><img src="fx/freeze-before.png" alt=""><div class="cap">Before: Freeze at its defaults</div></div>
+    <div><img src="fx/freeze-after.png" alt=""><div class="cap">After: One snapshot just after the first click, Level 0 dB</div></div>
+  </div>
+  <div class="pn">10</div>
+</section>
 
+<section class="page odd">
+  <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>5 · The sound modules</span></div>
+  <div class="tab t5">Modules</div>
+  <div class="mod" style="margin-top:0"><span class="dot" style="background:#c9c3e0;border:.3mm solid var(--ink)"></span><span class="name">Output</span><span class="where">Row 1 · right</span></div><div class="rule"></div>
+  <div class="fx-top"><img src="fx/output-card.png" alt="The Output card"><p>Mixes the wet image back with the dry signal and sets the wet delay. In the picture, the dry clicks come first and the wet tail follows 150 ms later.</p></div>
+  <table>
+    <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
+    <tr><td class="n">Mix</td><td class="r">0–100% (50%)</td><td>Dry/wet balance. At 50%, both are at full level; above it the dry signal fades, below it the wet one does.</td></tr>
+    <tr><td class="n">Output</td><td class="r">−30 to +12 dB (0 dB)</td><td>Output gain.</td></tr>
+    <tr><td class="n">Pre-delay</td><td class="r">1–500 ms (3 ms)</td><td>The delay of the wet signal. Moving it glides the delay like tape. Short values switch to low-delay windows (see page <span data-ref="latency">24</span>).</td></tr>
+  </table>
+  <div class="ba">
+    <div><img src="fx/output-before.png" alt=""><div class="cap">Before: Output at its defaults</div></div>
+    <div><img src="fx/output-after.png" alt=""><div class="cap">After: Mix 50%, Pre-delay 150 ms</div></div>
+  </div>
   <h3>How the decay works</h3>
   <p>On every frame, each frequency bin of the previous output is multiplied by the gain that makes a 60 dB fall take exactly <b>Decay</b> seconds, then combined with the new input using <b>Blend</b>. In tests, the measured RT60 lands within 10% of the setting in every FFT size and window mode.</p>
   <div class="note memo" data-label="TIPS">
@@ -484,21 +534,6 @@ cargo run --release -p spectromorph_live -- --list</pre>
       <li>With <b>Blend</b> set to <b>Sum</b>, long decays build up more. Lower <b>Mix</b> or <b>Output</b> to compensate.</li>
     </ul>
   </div>
-  <div class="pn">9</div>
-</section>
-
-<!-- ============================== 10: FREEZE + OUTPUT ============================== -->
-<section class="page even">
-  <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>5 · The sound modules</span></div>
-  <div class="tab t5">Modules</div>
-  <div class="mod" style="margin-top:0"><span class="dot" style="background:var(--ice)"></span><span class="name">Freeze</span><span class="where">Row 1 · after the loop</span></div><div class="rule"></div>
-  <p>A snapshot captures one column of the spectrogram, magnitudes and each bin's true pitch, and plays it back on every frame, so it rings at the right pitch for as long as you like. Snapshots are added after the loop, so they don't feed the tail, and before the image effects, so glow, warp and the rest act on them too.</p>
-  <table>
-    <tr><th style="width:22%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
-    <tr><td class="n">Max</td><td class="r">1–8 (4)</td><td>How many snapshots are held at once. Taking one more releases the oldest.</td></tr>
-    <tr><td class="n">Level</td><td class="r">−30 to +6 dB (−3 dB)</td><td>The level of the snapshot layer.</td></tr>
-    <tr><td class="n">Release</td><td class="r">0.1–20 s (3 s)</td><td>Fade-out time when a snapshot is released or cleared.</td></tr>
-  </table>
   <h3>Working with snapshots</h3>
   <table>
     <tr><th style="width:36%">To…</th><th>Do this</th></tr>
@@ -508,136 +543,163 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td class="n">Release everything</td><td><b>Clear all</b> <span class="k">11</span>, MIDI note 0 (C−2), or automate <b>Clear snapshots</b></td></tr>
   </table>
   <div class="note memo" data-label="MEMO"><p>In a DAW, Spectromorph asks the host to keep processing while a snapshot is held, so a drone sustains after the clip ends. Release the snapshots to let the track go quiet.</p></div>
-
-  <div class="mod"><span class="dot" style="background:#c9c3e0;border:.3mm solid var(--ink)"></span><span class="name">Output</span><span class="where">Row 1 · right</span></div><div class="rule"></div>
-  <table>
-    <tr><th style="width:22%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
-    <tr><td class="n">Mix</td><td class="r">0–100% (50%)</td><td>Dry/wet balance. At 50%, both are at full level; above it the dry signal fades, below it the wet one does.</td></tr>
-    <tr><td class="n">Output</td><td class="r">−30 to +12 dB (0 dB)</td><td>Output gain.</td></tr>
-    <tr><td class="n">Pre-delay</td><td class="r">1–500 ms (3 ms)</td><td>The delay of the wet signal. Moving it glides the delay like tape. Short values switch to low-delay windows (see page 21).</td></tr>
-  </table>
-  <div class="pn">10</div>
-</section>
-
-<!-- ============================== 11: IMAGE FX 1 ============================== -->
-<section class="page odd">
-  <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>5 · The sound modules</span></div>
-  <div class="tab t5">Modules</div>
-  <h2 class="bar" style="margin-top:0">Image FX</h2>
-  <p>The image effects work like post-processing in a game renderer: they shape what you hear, but in their normal place they don't feed back into the tail. The first six make up the default rack and are described here in their default order; four more can be added with <b>+</b> (page 13). Chapter 6 explains how to change the rack.</p>
-
-  <div class="mod"><span class="dot" style="background:var(--rose)"></span><span class="name">Edges</span><span class="where">Default position 1</span></div><div class="rule"></div>
-  <table>
-    <tr><th style="width:22%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
-    <tr><td class="n">Edges</td><td class="r">0–100% (0%)</td><td>Edge detection along time: keeps only what changes, the attacks and transitions, and removes the steady parts.</td></tr>
-  </table>
-
-  <div class="mod"><span class="dot" style="background:var(--rose)"></span><span class="name">Shape</span><span class="where">Default position 2</span></div><div class="rule"></div>
-  <table>
-    <tr><th style="width:22%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
-    <tr><td class="n">Sharpen</td><td class="r">0–100% (0%)</td><td>An unsharp mask across frequency. Peaks stand out from their neighbours: the sound becomes more tonal and focused.</td></tr>
-    <tr><td class="n">Contrast</td><td class="r">±1 (0)</td><td>Expands (+) or flattens (−) the dynamics of the spectrum. Positive values leave only the loudest partials; negative values bring up the quiet ones.</td></tr>
-  </table>
-
-  <div class="mod"><span class="dot" style="background:var(--lime)"></span><span class="name">Pixelate</span><span class="where">Default position 3</span></div><div class="rule"></div>
-  <table>
-    <tr><th style="width:22%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
-    <tr><td class="n">Px freq</td><td class="r">1–64 bins (1)</td><td>Groups neighbouring frequency bins into blocks. The spectrum becomes a staircase: vocoder-like and lo-fi. 1 is off.</td></tr>
-    <tr><td class="n">Px time</td><td class="r">0–400 ms (0)</td><td>Holds each column for this long before taking a new one: a rhythmic stutter. 0 is off.</td></tr>
-  </table>
-
-  <div class="mod"><span class="dot" style="background:var(--lime)"></span><span class="name">Posterize</span><span class="where">Default position 4</span></div><div class="rule"></div>
-  <table>
-    <tr><th style="width:22%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
-    <tr><td class="n">Posterize</td><td class="r">0–100% (0%)</td><td>Quantizes levels to fewer steps, like reducing the colours of an image: a spectral bitcrusher.</td></tr>
-  </table>
-  <div class="gallery" style="margin-top:4mm">
-    <div><img src="../media/drums-crystal-edges.png" alt=""><div class="cap">Crystal Edges: Edges, Sharpen and Contrast on drums</div></div>
-    <div><img src="../media/drums-8bit-ghost.png" alt=""><div class="cap">8-bit Ghost: Glow, then Pixelate and Posterize</div></div>
-  </div>
   <div class="pn">11</div>
 </section>
 
-<!-- ============================== 12: IMAGE FX 2 ============================== -->
+<section class="page even">
+  <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>5 · The sound modules</span></div>
+  <div class="tab t5">Modules</div>
+  <h2 class="bar" style="margin-top:0">Image FX</h2>
+  <p>The image effects work like post-processing in a game renderer: they shape what you hear, but in their normal place they don't feed back into the tail. The first six make up the default rack and are described in their default order; four more can be added with <b>+</b> (page <span data-ref="fx2">15</span>). Chapter 6 explains how to change the rack. Most are off at their default value, so a card only does something once you turn its main knob up.</p>
+  <div class="mod"><span class="dot" style="background:var(--rose)"></span><span class="name">Edges</span><span class="where">Default position 1</span></div><div class="rule"></div>
+  <div class="fx-top"><img src="fx/edges-card.png" alt="The Edges card"><p>Edge detection along time: keeps only what changes. In the picture the tails disappear and only the click attacks are left.</p></div>
+  <table>
+    <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
+    <tr><td class="n">Edges</td><td class="r">0–100% (0%)</td><td>Keeps only what changes, the attacks and transitions, and removes the steady parts.</td></tr>
+  </table>
+  <div class="ba">
+    <div><img src="fx/edges-before.png" alt=""><div class="cap">Before: Edges at its defaults</div></div>
+    <div><img src="fx/edges-after.png" alt=""><div class="cap">After: Edges 100%, Decay 1 s</div></div>
+  </div>
+  <div class="mod"><span class="dot" style="background:var(--rose)"></span><span class="name">Shape</span><span class="where">Default position 2</span></div><div class="rule"></div>
+  <div class="fx-top"><img src="fx/shape-card.png" alt="The Shape card"><p>Sharpens and adds contrast across frequency. In the picture the tails narrow onto their loudest partials.</p></div>
+  <table>
+    <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
+    <tr><td class="n">Sharpen</td><td class="r">0–100% (0%)</td><td>An unsharp mask across frequency. Peaks stand out from their neighbours: the sound becomes more tonal and focused.</td></tr>
+    <tr><td class="n">Contrast</td><td class="r">±1 (0)</td><td>Expands (+) or flattens (−) the dynamics of the spectrum. Positive values leave only the loudest partials; negative values bring up the quiet ones.</td></tr>
+  </table>
+  <div class="ba">
+    <div><img src="fx/shape-before.png" alt=""><div class="cap">Before: Shape at its defaults</div></div>
+    <div><img src="fx/shape-after.png" alt=""><div class="cap">After: Sharpen 70%, Contrast +0.6, Decay 1 s</div></div>
+  </div>
+  <div class="pn">12</div>
+</section>
+
+<section class="page odd">
+  <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>5 · The sound modules</span></div>
+  <div class="tab t5">Modules</div>
+  <div class="mod" style="margin-top:0"><span class="dot" style="background:var(--lime)"></span><span class="name">Pixelate</span><span class="where">Default position 3</span></div><div class="rule"></div>
+  <div class="fx-top"><img src="fx/pixelate-card.png" alt="The Pixelate card"><p>Lowers the image's resolution in frequency and time. In the picture each tail becomes a stack of blocks, held for 120 ms at a time.</p></div>
+  <table>
+    <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
+    <tr><td class="n">Px freq</td><td class="r">1–64 bins (1)</td><td>Groups neighbouring frequency bins into blocks. The spectrum becomes a staircase: vocoder-like and lo-fi. 1 is off.</td></tr>
+    <tr><td class="n">Px time</td><td class="r">0–400 ms (0)</td><td>Holds each column for this long before taking a new one: a rhythmic stutter. 0 is off.</td></tr>
+  </table>
+  <div class="ba">
+    <div><img src="fx/pixelate-before.png" alt=""><div class="cap">Before: Pixelate at its defaults</div></div>
+    <div><img src="fx/pixelate-after.png" alt=""><div class="cap">After: Px freq 12 bins, Px time 120 ms</div></div>
+  </div>
+  <div class="mod"><span class="dot" style="background:var(--lime)"></span><span class="name">Posterize</span><span class="where">Default position 4</span></div><div class="rule"></div>
+  <div class="fx-top"><img src="fx/posterize-card.png" alt="The Posterize card"><p>Reduces the number of levels, like reducing the colours of an image. In the picture the smooth fade of each tail turns into flat bands.</p></div>
+  <table>
+    <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
+    <tr><td class="n">Posterize</td><td class="r">0–100% (0%)</td><td>Quantizes levels to fewer steps: a spectral bitcrusher.</td></tr>
+  </table>
+  <div class="ba">
+    <div><img src="fx/posterize-before.png" alt=""><div class="cap">Before: Posterize at its defaults</div></div>
+    <div><img src="fx/posterize-after.png" alt=""><div class="cap">After: Posterize 100%, Decay 1 s</div></div>
+  </div>
+  <div class="pn">13</div>
+</section>
+
 <section class="page even">
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>5 · The sound modules</span></div>
   <div class="tab t5">Modules</div>
   <div class="mod" style="margin-top:0"><span class="dot" style="background:var(--sky)"></span><span class="name">Geometry</span><span class="where">Default position 5</span></div><div class="rule"></div>
+  <div class="fx-top"><img src="fx/geometry-card.png" alt="The Geometry card"><p>Bends the frequency axis: flips it around a pivot, stretches it, or makes it wobble. In the picture the 1 kHz and 1.5 kHz pings gain mirror images and move apart.</p></div>
   <table>
-    <tr><th style="width:22%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
+    <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
     <tr><td class="n">Mirror</td><td class="r">0–100% (0%)</td><td>Blends in the spectrum flipped around the pivot: lows become highs and highs become lows, an inharmonic shadow of the sound.</td></tr>
     <tr><td class="n">Pivot</td><td class="r">100 Hz–8 kHz (1 kHz)</td><td>The centre of the flip.</td></tr>
     <tr><td class="n">Warp</td><td class="r">±1 (0)</td><td>Stretches (+) or squeezes (−) the frequency axis, so harmonics no longer line up: bell-like and inharmonic.</td></tr>
     <tr><td class="n">Wobble</td><td class="r">0–100% (0%)</td><td>Slow, watery motion of the frequency axis.</td></tr>
     <tr><td class="n">Rate</td><td class="r">0.05–8 Hz (0.5 Hz)</td><td>Speed of the wobble.</td></tr>
   </table>
-
+  <div class="ba">
+    <div><img src="fx/geometry-before.png" alt=""><div class="cap">Before: Geometry at its defaults</div></div>
+    <div><img src="fx/geometry-after.png" alt=""><div class="cap">After: Mirror 60% around 1 kHz, Warp +0.3</div></div>
+  </div>
   <div class="mod"><span class="dot" style="background:var(--amber)"></span><span class="name">Glow</span><span class="where">Default position 6</span></div><div class="rule"></div>
+  <div class="fx-top"><img src="fx/glow-card.png" alt="The Glow card"><p>Bloom, as in a renderer: loud partials grow a soft halo in time and frequency. In the picture every tail swells into a wide, bright cloud.</p></div>
   <table>
-    <tr><th style="width:22%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
+    <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
     <tr><td class="n">Glow</td><td class="r">0–100% (0%)</td><td>Bloom: loud partials grow a soft halo in time and frequency, like bright lights in a photo.</td></tr>
     <tr><td class="n">Thresh</td><td class="r">−80 to 0 dB (−30 dB)</td><td>Only partials above this level glow. Lower it to make more of the sound bloom.</td></tr>
     <tr><td class="n">Size</td><td class="r">0–100% (30%)</td><td>How far the halo spreads.</td></tr>
   </table>
-  <div class="gallery" style="margin-top:4mm">
-    <div><img src="../media/drums-mirror-world.png" alt=""><div class="cap">Mirror World: the drums flipped around 1.2 kHz</div></div>
-    <div><img src="../media/synth-bloom.png" alt=""><div class="cap">Bloom: a wide glow on synth stabs, in Sum mode</div></div>
-    <div><img src="../media/guitar-seasick.png" alt=""><div class="cap">Seasick: Warp and a slow Wobble on guitar</div></div>
-    <div><img src="../media/guitar-tight-halo.png" alt=""><div class="cap">Tight Halo: a short glow on guitar</div></div>
+  <div class="ba">
+    <div><img src="fx/glow-before.png" alt=""><div class="cap">Before: Glow at its defaults</div></div>
+    <div><img src="fx/glow-after.png" alt=""><div class="cap">After: Glow 80%, Threshold −45 dB, Size 60%</div></div>
   </div>
-  <div class="note memo" data-label="TIPS">
-    <ul>
-      <li>Most image effects are off at their default value, so a card only does something once you turn its main knob up.</li>
-      <li>Glow at the end of the chain (the default) keeps its halo soft. Move it before Pixelate and the halo is quantized too.</li>
-    </ul>
-  </div>
-  <div class="pn">12</div>
+  <div class="pn">14</div>
 </section>
 
-<!-- ============================== 13: IMAGE FX II ============================== -->
-<section class="page odd">
+<section class="page odd" data-anchor="fx2">
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>5 · The sound modules</span></div>
   <div class="tab t5">Modules</div>
   <h2 class="bar" style="margin-top:0">Image FX II</h2>
-  <p>Four more effects that treat the spectrogram as a greyscale image. Add them with the <b>+</b> slot at the end of the Image FX row (chapter 6).</p>
-
+  <p>Four more effects that treat the spectrogram as a greyscale image. They aren't in the default rack: add them with the <b>+</b> slot at the end of the Image FX row (chapter 6).</p>
   <div class="mod"><span class="dot" style="background:var(--sky)"></span><span class="name">Displace</span><span class="where">Band displace · add with +</span></div><div class="rule"></div>
+  <div class="fx-top"><img src="fx/displace-card.png" alt="The Displace card"><p>Splits the spectrum into bands and delays each one, like displaced lines in a glitched image: a spectral delay. In the picture the highs arrive later than the lows, so every click bends into a rising chirp.</p></div>
   <table>
-    <tr><th style="width:22%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
-    <tr><td class="n">Time</td><td class="r">0–1000 ms (0)</td><td>The longest delay. Each band of the spectrum is delayed by its own time, like displaced lines in a glitched image. 0 is off.</td></tr>
+    <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
+    <tr><td class="n">Time</td><td class="r">0–1000 ms (0)</td><td>The longest delay. 0 is off.</td></tr>
     <tr><td class="n">Bands</td><td class="r">2–32 (8)</td><td>Number of bands, evenly spaced on a log-frequency axis from 30 Hz up.</td></tr>
-    <tr><td class="n">Shape</td><td class="r">±1 (0)</td><td>−1 delays the lows most, 0 gives each band a random delay, +1 delays the highs most: every hit becomes a rising chirp.</td></tr>
+    <tr><td class="n">Shape</td><td class="r">±1 (0)</td><td>−1 delays the lows most, 0 gives each band a random delay, +1 delays the highs most. In between, a mix.</td></tr>
     <tr><td class="n">Rate</td><td class="r">0–4 Hz (0)</td><td>How often the random pattern re-rolls. Each band glides to its new delay, so it never clicks. 0 keeps the pattern fixed.</td></tr>
   </table>
-
+  <div class="ba">
+    <div><img src="fx/displace-before.png" alt=""><div class="cap">Before: Displace at its defaults</div></div>
+    <div><img src="fx/displace-after.png" alt=""><div class="cap">After: Time 300 ms, 16 bands, Shape +1 (highs late)</div></div>
+  </div>
   <div class="mod"><span class="dot" style="background:var(--amber)"></span><span class="name">Fold</span><span class="where">Gradient fold · add with +</span></div><div class="rule"></div>
+  <div class="fx-top"><img src="fx/fold-card.png" alt="The Fold card"><p>Pushes the levels through a repeating gradient: they reach the top N times faster and loop back. A spectral wavefolder. In the picture the loudest part of each tail wraps around into bright contour arcs.</p></div>
   <table>
-    <tr><th style="width:22%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
-    <tr><td class="n">Fold</td><td class="r">1–8× (1×)</td><td>Levels reach the top N times faster and loop back, so loud partials cycle down to quiet and up again: a spectral wavefolder. 1× is off.</td></tr>
+    <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
+    <tr><td class="n">Fold</td><td class="r">1–8× (1×)</td><td>How many times the level gradient repeats. Loud partials cycle down to quiet and up again. 1× is off.</td></tr>
     <tr><td class="n">Shape</td><td class="r">0–100% (0%)</td><td>Smooth triangle fold (0%) to hard saw wrap (100%), where levels jump back to the bottom: contour rings.</td></tr>
     <tr><td class="n">Floor</td><td class="r">−96 to −24 dB (−72 dB)</td><td>Levels this far below each column's loudest bin are left alone, so the noise floor is never lifted.</td></tr>
   </table>
+  <div class="ba">
+    <div><img src="fx/fold-before.png" alt=""><div class="cap">Before: Fold at its defaults</div></div>
+    <div><img src="fx/fold-after.png" alt=""><div class="cap">After: Fold 3×, Shape 100% (saw), Floor −60 dB, Decay 1 s</div></div>
+  </div>
+  <div class="pn">15</div>
+</section>
 
-  <div class="mod"><span class="dot" style="background:var(--lime)"></span><span class="name">Dither</span><span class="where">Add with +</span></div><div class="rule"></div>
+<section class="page even">
+  <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>5 · The sound modules</span></div>
+  <div class="tab t5">Modules</div>
+  <div class="mod" style="margin-top:0"><span class="dot" style="background:var(--lime)"></span><span class="name">Dither</span><span class="where">Add with +</span></div><div class="rule"></div>
+  <div class="fx-top"><img src="fx/dither-card.png" alt="The Dither card"><p>Error diffusion, like a 1-bit image: each column keeps only a few levels and the error spreads to its neighbours. In the picture the smooth tails break into sparse points at the same overall level.</p></div>
   <table>
-    <tr><th style="width:22%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
-    <tr><td class="n">Dither</td><td class="r">0–100% (0%)</td><td>Blends in an error-diffused version with only a few levels, like a 1-bit image: sparse, sparkling points at the same level.</td></tr>
+    <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
+    <tr><td class="n">Dither</td><td class="r">0–100% (0%)</td><td>Blends in the dithered version of each column. 0 is off.</td></tr>
     <tr><td class="n">Levels</td><td class="r">2–16 (2)</td><td>Levels between the column's peak and 60 dB below it.</td></tr>
   </table>
-
+  <div class="ba">
+    <div><img src="fx/dither-before.png" alt=""><div class="cap">Before: Dither at its defaults</div></div>
+    <div><img src="fx/dither-after.png" alt=""><div class="cap">After: Dither 100%, 2 levels, Decay 1 s</div></div>
+  </div>
   <div class="mod"><span class="dot" style="background:var(--rose)"></span><span class="name">Scanlines</span><span class="where">Add with +</span></div><div class="rule"></div>
+  <div class="fx-top"><img src="fx/scanlines-card.png" alt="The Scanlines card"><p>Dark stripes across the frequency axis, like a CRT: a comb that can scroll up or down forever. In the picture the stripes cut through the tails and climb.</p></div>
   <table>
-    <tr><th style="width:22%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
-    <tr><td class="n">Depth</td><td class="r">0–100% (0%)</td><td>How much the bins between the stripes are turned down: a comb across frequency. 0 is off.</td></tr>
+    <tr><th style="width:20%">Control</th><th style="width:24%">Range (default)</th><th>What it does</th></tr>
+    <tr><td class="n">Depth</td><td class="r">0–100% (0%)</td><td>How much the bins between the stripes are turned down. 0 is off.</td></tr>
     <tr><td class="n">Lines</td><td class="r">1–24 /oct (6)</td><td>Stripe spacing, per octave.</td></tr>
     <tr><td class="n">Width</td><td class="r">0–100% (50%)</td><td>Stripe width. The edges are soft, so it doesn't buzz.</td></tr>
     <tr><td class="n">Scroll</td><td class="r">±4 Hz (0)</td><td>Moves the stripes up (+) or down (−) the spectrum, endlessly: a barber-pole phaser.</td></tr>
   </table>
-  <div class="pn">13</div>
+  <div class="ba">
+    <div><img src="fx/scanlines-before.png" alt=""><div class="cap">Before: Scanlines at its defaults</div></div>
+    <div><img src="fx/scanlines-after.png" alt=""><div class="cap">After: Depth 100%, 1.5 lines/oct, Width 30%, Scroll +0.5 Hz, Decay 2 s</div></div>
+  </div>
+  <div class="pn">16</div>
 </section>
+<!-- END:modules -->
 
 <!-- ============================== 14: THE RACK ============================== -->
-<section class="page even">
+<section class="page odd" data-chapter="6">
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>6 · The effect chain</span></div>
   <div class="tab t6">Chain</div>
   <div class="chap"><div class="num">6</div><div><div class="kicker">The effect chain</div><h1>The image-effect rack</h1></div></div>
@@ -665,11 +727,11 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <div><img src="../media/drums-spectral-chirp.png" alt=""><div class="cap">Spectral Chirp: Displace delays the highs, so every hit sweeps up</div></div>
     <div><img src="../media/synth-wavefolder.png" alt=""><div class="cap">Wavefolder: Fold turns the loudest partials back down</div></div>
   </div>
-  <div class="pn">14</div>
+  <div class="pn">17</div>
 </section>
 
 <!-- ============================== 13: EFFECT CHAIN ============================== -->
-<section class="page odd">
+<section class="page even">
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>6 · The effect chain</span></div>
   <div class="tab t6">Chain</div>
   <h2 style="margin-top:0">Order matters</h2>
@@ -702,11 +764,11 @@ cargo run --release -p spectromorph_live -- --list</pre>
   </ol>
   <p>An effect in the loop acts on the output that becomes the next frame's feedback, so it compounds on every repeat: Pixelate crystallizes the tail, Geometry's warp makes it fan out like a second shimmer, Mirror keeps folding it, Glow keeps blooming it, Dither dissolves it into sparks. An energy guard scales the loop back whenever an effect adds energy, so the <b>Decay</b> time still bounds the tail and nothing runs away.</p>
   <div class="note warn" data-label="NOTE"><p>Effects that boost peaks (Shape's <b>Sharpen</b> and <b>Contrast</b>) compound on every frame inside the loop, so even small amounts quickly narrow the tail to a few partials. Geometry, Pixelate, Posterize, Glow and Dither are the musical ones there. Loading a preset that uses the loop turns <b>Loop FX</b> on automatically.</p></div>
-  <div class="pn">15</div>
+  <div class="pn">18</div>
 </section>
 
 <!-- ============================== 14: PRESETS 1 ============================== -->
-<section class="page even">
+<section class="page odd" data-chapter="7">
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>7 · Presets</span></div>
   <div class="tab t7">Presets</div>
   <div class="chap"><div class="num">7</div><div><div class="kicker">Presets</div><h1>Factory presets</h1></div></div>
@@ -724,11 +786,11 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td class="n">9</td><td><b>Rising Smoke</b><div class="desc">The tail glides upward at 5 semitones per second</div></td><td class="chain">default</td><td><img src="../media/synth-rising-smoke.png" alt=""></td></tr>
     <tr><td class="n">10</td><td><b>Falling Ghosts</b><div class="desc">The tail sinks while it fades</div></td><td class="chain">default</td><td><img src="../media/synth-falling-ghosts.png" alt=""></td></tr>
   </table>
-  <div class="pn">16</div>
+  <div class="pn">19</div>
 </section>
 
 <!-- ============================== 15: PRESETS 2 ============================== -->
-<section class="page odd">
+<section class="page even">
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>7 · Presets</span></div>
   <div class="tab t7">Presets</div>
   <table class="pre">
@@ -748,11 +810,11 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td class="n">23</td><td><b>Underwater Bells</b><div class="desc">The tail wobbles a little more on every repeat</div></td><td class="chain">↺ Geometry, then Glow</td><td><img src="../media/guitar-underwater-bells.png" alt=""></td></tr>
     <tr><td class="n">24</td><td><b>Frozen Drone</b><div class="desc">Three snapshots keep ringing under the live tail</div></td><td class="chain">default</td><td><img src="../media/guitar-frozen.png" alt=""></td></tr>
   </table>
-  <div class="pn">17</div>
+  <div class="pn">20</div>
 </section>
 
 <!-- ============================== PRESETS 3 ============================== -->
-<section class="page even">
+<section class="page odd">
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>7 · Presets</span></div>
   <div class="tab t7">Presets</div>
   <table class="pre">
@@ -766,11 +828,11 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td class="n">31</td><td><b>Dissolve</b><div class="desc">Dither on every repeat: the tail dissolves into sparks as it fades</div></td><td class="chain">↺ + Dither</td><td><img src="../media/guitar-dissolve.png" alt=""></td></tr>
   </table>
   <p class="small"><i>default</i> = Edges ▸ Shape ▸ Pixelate ▸ Posterize ▸ Geometry ▸ Glow, the default rack.</p>
-  <div class="pn">18</div>
+  <div class="pn">21</div>
 </section>
 
 <!-- ============================== 16: USER PRESETS ============================== -->
-<section class="page odd">
+<section class="page even">
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>7 · Presets</span></div>
   <div class="tab t7">Presets</div>
   <h2 style="margin-top:0">Your own presets</h2>
@@ -788,7 +850,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td class="n">Linux</td><td><code>~/.config/spectromorph/presets</code></td></tr>
   </table>
   <h3>The file format</h3>
-  <p>A preset is a small JSON file that stores every parameter by its ID (see the parameter list on page 23), the blend mode, the FFT size, and the effect rack as readable names.</p>
+  <p>A preset is a small JSON file that stores every parameter by its ID (see the parameter list on page <span data-ref="params">26</span>), the blend mode, the FFT size, and the effect rack as readable names.</p>
 <pre>{
   "name": "8-bit Ghost",
   "blend": "max",
@@ -809,11 +871,11 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <div><img src="../media/screenshot-neon.png" alt=""><div class="cap">Neon Outline: Edges moved before Glow</div></div>
     <div><img src="../media/screenshot-choir.png" alt=""><div class="cap">Halo Choir: Glow inside the feedback loop</div></div>
   </div>
-  <div class="pn">19</div>
+  <div class="pn">22</div>
 </section>
 
 <!-- ============================== 17: DAW + MIDI ============================== -->
-<section class="page even">
+<section class="page odd" data-chapter="8">
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>8 · DAW and MIDI</span></div>
   <div class="tab t8">DAW</div>
   <div class="chap"><div class="num">8</div><div><div class="kicker">DAW and MIDI</div><h1>In the studio</h1></div></div>
@@ -823,7 +885,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td class="n">Tails</td><td>The plug-in tells the host how long it rings (Pre-delay + Decay + Release), so exports, bounces and Ableton's Freeze/Flatten keep the whole tail. While a snapshot is held, it asks the host to keep processing.</td></tr>
     <tr><td class="n">Automation</td><td>Every knob, plus <b>Input</b>, <b>FFT size</b>, <b>Blend</b>, <b>Bypass</b>, <b>Snapshot</b> and <b>Clear snapshots</b>. Snapshot and Clear fire once each time they switch on: draw a short pulse in the lane.</td></tr>
     <tr><td class="n">Bypass</td><td>Maps to the host's device on/off. It crossfades over 10 ms and keeps the effect running underneath, so re-enabling it doesn't start from a cold, empty tail.</td></tr>
-    <tr><td class="n">Project state</td><td>All parameters, the effect order, the selected preset name, the palette and the Loop FX switch.</td></tr>
+    <tr><td class="n">Project state</td><td>All parameters, the effect rack and its order, the selected preset name, the palette and the Loop FX switch.</td></tr>
     <tr><td class="n">Channels</td><td>Stereo in/out or mono in/out. On a stereo track, <b>Input</b> picks Stereo, L, R or Sum.</td></tr>
   </table>
 
@@ -840,11 +902,11 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td class="n">Transmitted</td><td>×</td><td>Spectromorph sends no MIDI</td></tr>
   </table>
   <p class="small">○ : Yes &nbsp;&nbsp; × : No. MIDI applies to the plug-in only; the live app is controlled from its window.</p>
-  <div class="pn">20</div>
+  <div class="pn">23</div>
 </section>
 
 <!-- ============================== 18: LATENCY ============================== -->
-<section class="page odd">
+<section class="page even" data-anchor="latency">
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>8 · DAW and MIDI</span></div>
   <div class="tab t8">DAW</div>
   <h2 style="margin-top:0">Latency and Pre-delay</h2>
@@ -870,11 +932,11 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <div><img src="../media/screenshot-pixel.png" alt=""><div class="cap">8-bit Ghost on a drum loop, Aurora palette</div></div>
     <div><img src="../media/screenshot-smoke.png" alt=""><div class="cap">Rising Smoke with one snapshot, Ember palette</div></div>
   </div>
-  <div class="pn">21</div>
+  <div class="pn">24</div>
 </section>
 
 <!-- ============================== 19: TROUBLESHOOTING + SPECS ============================== -->
-<section class="page even">
+<section class="page odd" data-chapter="9">
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>9 · Appendix</span></div>
   <div class="tab t9">Appendix</div>
   <div class="chap"><div class="num">9</div><div><div class="kicker">Appendix</div><h1>Troubleshooting</h1></div></div>
@@ -885,6 +947,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td class="n">The track keeps sounding after the clip ends</td><td>A snapshot is held. Press <b>Clear all</b> or send MIDI note 0.</td></tr>
     <tr><td class="n">The tail gets louder and louder</td><td><b>Blend</b> is on <b>Sum</b> with a long <b>Decay</b>. Switch to <b>Max</b> or lower <b>Mix</b>.</td></tr>
     <tr><td class="n">An image effect does nothing</td><td>Its ⏻ is off (the card is dimmed), or its main knob is at the default (off) value.</td></tr>
+    <tr><td class="n">An effect is missing from the row</td><td>It isn't in the rack. Add it with <b>+</b> at the end of the Image FX row.</td></tr>
     <tr><td class="n">The tail collapses to a few tones</td><td>Shape is inside the loop. Move it back to the Image FX row.</td></tr>
     <tr><td class="n">Crackles in the live app</td><td>Raise <b>Buffer</b> until the glitch counter stops climbing.</td></tr>
     <tr><td class="n">Big delay in the live app</td><td>Bluetooth output adds 150–250 ms. Use wired headphones or an interface.</td></tr>
@@ -907,11 +970,11 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td class="n">Window</td><td>1200 × 760 points</td></tr>
     <tr><td class="n">License</td><td>MIT</td></tr>
   </table>
-  <div class="pn">22</div>
+  <div class="pn">25</div>
 </section>
 
 <!-- ============================== 20: PARAMETER LIST ============================== -->
-<section class="page odd">
+<section class="page even" data-anchor="params">
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>9 · Appendix</span></div>
   <div class="tab t9">Appendix</div>
   <h2 style="margin-top:0">Parameter list</h2>
@@ -942,11 +1005,11 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td></td><td>Threshold</td><td class="r">glow_thr</td><td>−80 to 0 dB</td><td>−30 dB</td><td>linear</td></tr>
     <tr><td></td><td>Size</td><td class="r">glow_size</td><td>0–100%</td><td>30%</td><td>linear</td></tr>
   </table>
-  <div class="pn">23</div>
+  <div class="pn">26</div>
 </section>
 
 <!-- ============================== PARAMETER LIST 2 ============================== -->
-<section class="page even">
+<section class="page odd">
   <div class="rh"><span><b>Spectromorph</b> Owner's Manual</span><span>9 · Appendix</span></div>
   <div class="tab t9">Appendix</div>
   <h2 style="margin-top:0">Parameter list <span style="font-weight:400;color:var(--mute);font-size:9pt">continued</span></h2>
@@ -973,7 +1036,7 @@ cargo run --release -p spectromorph_live -- --list</pre>
     <tr><td class="n">Input strip</td><td>Input</td><td class="r">—</td><td>Stereo / L / R / Sum</td><td>Stereo</td><td>choice</td></tr>
     <tr><td class="n">Host only</td><td>Bypass, Snapshot, Clear snapshots</td><td class="r">—</td><td>on / off</td><td>off</td><td>trigger</td></tr>
   </table>
-  <div class="pn">24</div>
+  <div class="pn">27</div>
 </section>
 
 <!-- ============================== BACK COVER ============================== -->

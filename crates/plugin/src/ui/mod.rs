@@ -27,3 +27,10 @@ pub struct Gui {
     /// User preset whose Delete was clicked once and awaits confirmation.
     confirm_delete: Option<usize>,
 }
+
+impl Gui {
+    /// Every card drawn in the last frame, by title, in points.
+    pub fn card_rects(&self) -> Vec<(&'static str, nih_plug_egui::egui::Rect)> {
+        self.chain_ui.card_rects().collect()
+    }
+}
