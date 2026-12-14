@@ -850,6 +850,66 @@ pub fn factory() -> Vec<Preset> {
             .with(FzDecay, 0.5)
             .with(Mix, 0.65)
             .fft(1024),
+        // ---- voice: fully wet (Mix 100%), short decay and 3 ms pre-delay, for talking through the live app ----
+        // only the noise between the partials: the voice turns into breath
+        Preset::tight("Voice Whisper")
+            .with(Decay, 0.1)
+            .with(Damping, 0.5)
+            .with(PartCount, 24.0)
+            .with(PartBalance, -1.0)
+            .with(PartSmooth, 0.2)
+            .with(Mix, 1.0)
+            .add(&["partials"]),
+        // a handful of held partials: the voice keeps its rhythm but sings a sine-wave drone
+        Preset::tight("Voice Robot")
+            .with(Decay, 0.1)
+            .with(Damping, 0.4)
+            .with(PartCount, 6.0)
+            .with(PartBalance, 1.0)
+            .with(PartSmooth, 0.7)
+            .with(Mix, 1.0)
+            .fft(2048)
+            .add(&["partials"]),
+        // the voice with two copies an octave and a fifth-and-octave below: a big, dark layer
+        Preset::tight("Voice Demon")
+            .with(Decay, 0.1)
+            .with(Damping, 0.4)
+            .with(StackCopies, 2.0)
+            .with(StackInterval, -7.0)
+            .with(StackFalloff, -3.0)
+            .with(StackDetune, 8.0)
+            .with(Mix, 1.0)
+            .fft(2048)
+            .add(&["stack"]),
+        // a bright copy a fifth and an octave above: a cartoon chorus
+        Preset::tight("Voice Pixie")
+            .with(Decay, 0.1)
+            .with(Damping, 0.4)
+            .with(StackCopies, 2.0)
+            .with(StackInterval, 7.0)
+            .with(StackFalloff, -4.0)
+            .with(StackDetune, 10.0)
+            .with(Mix, 1.0)
+            .fft(2048)
+            .add(&["stack"]),
+        // the spectrum flipped around 1.5 kHz, with a slow wobble: not from around here
+        Preset::tight("Voice Alien")
+            .with(Decay, 0.15)
+            .with(Damping, 0.4)
+            .with(Mirror, 0.7)
+            .with(MirrorHz, 1500.0)
+            .with(Wobble, 0.35)
+            .with(WobbleHz, 0.4)
+            .with(Mix, 1.0),
+        // the voice cut into slices that come back once, a step higher, gated short
+        Preset::tight("Voice Glitch")
+            .with(Decay, 0.1)
+            .with(StutLen, 90.0)
+            .with(StutRepeats, 1.0)
+            .with(StutStep, 3.0)
+            .with(StutGate, 0.7)
+            .with(Mix, 1.0)
+            .add(&["stutter"]),
     ]
 }
 

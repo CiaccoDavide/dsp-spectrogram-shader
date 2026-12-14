@@ -38,6 +38,9 @@ pub fn buffer_target(buffer_ms: f32, sample_rate: u32, callback_frames: usize) -
 pub struct Options {
     pub input: Option<String>,
     pub output: Option<String>,
+    /// A second output that plays the same sound, to hear yourself while the main
+    /// output feeds a call. `None`: off.
+    pub monitor: Option<String>,
     pub sample_rate: Option<u32>,
     pub period: Option<u32>,
     /// Device channels feeding the effect's left and right (0-based). `None`: 1+2, or 1 on a mono device.
@@ -63,8 +66,10 @@ pub fn channel_label(c: (usize, usize)) -> String {
 pub struct Running {
     _input: Stream,
     _output: Stream,
+    _monitor: Option<Stream>,
     pub input_name: String,
     pub output_name: String,
+    pub monitor_name: Option<String>,
     pub sample_rate: u32,
     /// How many input channels the device has, and which ones are in use.
     pub input_channel_count: usize,
@@ -98,6 +103,14 @@ pub fn choose_rate(
         None => in_current.into_iter().chain([out_default, 48_000, 44_100, 96_000]).collect(),
     };
     candidates.into_iter().find(|&r| ok(r, out_ranges) && ok(r, in_ranges))
+}
+
+/// The rates both lists have in common (inclusive pairs).
+pub fn intersect_ranges(a: &[(u32, u32)], b: &[(u32, u32)]) -> Vec<(u32, u32)> {
+    a.iter()
+        .flat_map(|&(alo, ahi)| b.iter().map(move |&(blo, bhi)| (alo.max(blo), ahi.min(bhi))))
+        .filter(|&(lo, hi)| lo <= hi)
+        .collect()
 }
 
 /// Add advice to a device error caused by a sample rate switch.
@@ -148,8 +161,16 @@ pub fn start(opts: &Options, shared: Arc<Shared>, columns: rtrb::Producer<Column
             .ok_or_else(|| format!("No output device matching '{n}'.\n\n{}", list_devices()))?,
         None => host.default_output_device().ok_or("No default output device")?,
     };
+    let mon_dev = match &opts.monitor {
+        Some(n) => Some(
+            find(host.output_devices().map_err(|e| e.to_string())?, n)
+                .ok_or_else(|| format!("No monitor device matching '{n}'.\n\n{}", list_devices()))?,
+        ),
+        None => None,
+    };
     let in_name = in_dev.name().unwrap_or_default();
     let out_name = out_dev.name().unwrap_or_default();
+    let mon_name = mon_dev.as_ref().map(|d| d.name().unwrap_or_default());
 
     let out_default = out_dev.default_output_config().map_err(|e| format!("{out_name}: {e}"))?;
     let out_channels = out_default.channels();
@@ -158,19 +179,36 @@ pub fn start(opts: &Options, shared: Arc<Shared>, columns: rtrb::Producer<Column
         .map_err(|e| format!("{in_name}: {e}"))?
         .filter(|r| r.sample_format() == SampleFormat::F32)
         .collect();
-    let out_ranges: Vec<(u32, u32)> = out_dev
+    let mut out_ranges: Vec<(u32, u32)> = out_dev
         .supported_output_configs()
         .map_err(|e| format!("{out_name}: {e}"))?
         .filter(|r| r.sample_format() == SampleFormat::F32)
         .map(|r| (r.min_sample_rate().0, r.max_sample_rate().0))
         .collect();
+    // the monitor shares the clock rate, so the rate must suit it too
+    let mon_default = match (&mon_dev, &mon_name) {
+        (Some(d), Some(n)) => {
+            let ranges: Vec<(u32, u32)> = d
+                .supported_output_configs()
+                .map_err(|e| format!("{n}: {e}"))?
+                .filter(|r| r.sample_format() == SampleFormat::F32)
+                .map(|r| (r.min_sample_rate().0, r.max_sample_rate().0))
+                .collect();
+            out_ranges = intersect_ranges(&out_ranges, &ranges);
+            Some(d.default_output_config().map_err(|e| format!("{n}: {e}"))?)
+        }
+        _ => None,
+    };
     let in_ranges: Vec<(u32, u32)> =
         in_configs.iter().map(|r| (r.min_sample_rate().0, r.max_sample_rate().0)).collect();
     let in_current = in_dev.default_input_config().ok().map(|c| c.sample_rate().0);
     let sample_rate = choose_rate(opts.sample_rate, in_current, out_default.sample_rate().0, &out_ranges, &in_ranges)
         .ok_or_else(|| match opts.sample_rate {
             Some(r) => format!("'{in_name}' and '{out_name}' can't both run at {r} Hz."),
-            None => format!("'{in_name}' and '{out_name}' have no sample rate in common."),
+            None => match &mon_name {
+                Some(m) => format!("'{in_name}', '{out_name}' and '{m}' have no sample rate in common."),
+                None => format!("'{in_name}' and '{out_name}' have no sample rate in common."),
+            },
         })?;
     let in_channels = in_configs
         .iter()
@@ -224,6 +262,9 @@ pub fn start(opts: &Options, shared: Arc<Shared>, columns: rtrb::Producer<Column
         }
     };
 
+    // the processed sound, copied to the monitor as L/R pairs: one second of room
+    let (mut mon_prod, mut mon_cons) = rtrb::RingBuffer::<f32>::new(2 * sample_rate as usize);
+    let monitor_on = mon_dev.is_some();
     let mut engine = Engine::new(2, sample_rate as f32, MAX_BLOCK, Some(columns), shared.triggers.clone());
     let mut left = vec![0.0f32; MAX_BLOCK];
     let mut right = vec![0.0f32; MAX_BLOCK];
@@ -297,6 +338,15 @@ pub fn start(opts: &Options, shared: Arc<Shared>, columns: rtrb::Producer<Column
                             }
                         }
                     }
+                    if monitor_on {
+                        for i in 0..n {
+                            if mon_prod.slots() < 2 {
+                                break;
+                            }
+                            let _ = mon_prod.push(left[i]);
+                            let _ = mon_prod.push(right[i]);
+                        }
+                    }
                 }
                 sh_out.fill_samples.store(cons.slots() / 2, Relaxed);
                 let budget = frames_total as f32 / sample_rate as f32;
@@ -307,13 +357,78 @@ pub fn start(opts: &Options, shared: Arc<Shared>, columns: rtrb::Producer<Column
         )
         .map_err(|e| rate_hint(format!("Could not open output '{out_name}' at {sample_rate} Hz: {e}"), &e.to_string()))?;
 
+    let monitor = match (&mon_dev, &mon_name, mon_default) {
+        (Some(dev), Some(name), Some(default)) => {
+            let ch = default.channels() as usize;
+            let cfg = StreamConfig { channels: default.channels(), sample_rate: cpal::SampleRate(sample_rate), buffer_size };
+            let sh = shared.clone();
+            let mut primed = false;
+            let stream = dev
+                .build_output_stream(
+                    &cfg,
+                    move |data: &mut [f32], _: &cpal::OutputCallbackInfo| {
+                        let frames = data.len() / ch;
+                        let target = buffer_target(sh.buffer_ms.get(), sample_rate, frames);
+                        let mut avail = mon_cons.slots() / 2;
+                        if !primed && avail >= target + frames {
+                            primed = true;
+                        }
+                        if primed && avail < frames {
+                            primed = false;
+                        }
+                        if primed && avail > 2 * target + frames {
+                            // the main output runs faster than the monitor: skip back to the target
+                            if let Ok(c) = mon_cons.read_chunk(2 * (avail - target - frames)) {
+                                c.commit_all();
+                            }
+                            avail = mon_cons.slots() / 2;
+                        }
+                        let take = if primed { frames.min(avail) } else { 0 };
+                        let mut written = 0;
+                        if take > 0 {
+                            if let Ok(c) = mon_cons.read_chunk(2 * take) {
+                                let (a, b) = c.as_slices();
+                                let mut samples = a.iter().chain(b);
+                                let mut k = 0;
+                                while let (Some(&l), Some(&r)) = (samples.next(), samples.next()) {
+                                    let frame = &mut data[k * ch..(k + 1) * ch];
+                                    match ch {
+                                        1 => frame[0] = 0.5 * (l + r),
+                                        _ => {
+                                            frame[0] = l;
+                                            frame[1] = r;
+                                            frame[2..].fill(0.0);
+                                        }
+                                    }
+                                    k += 1;
+                                }
+                                c.commit_all();
+                                written = take;
+                            }
+                        }
+                        data[written * ch..].fill(0.0);
+                    },
+                    |e| eprintln!("monitor stream error: {e}"),
+                    None,
+                )
+                .map_err(|e| rate_hint(format!("Could not open monitor '{name}' at {sample_rate} Hz: {e}"), &e.to_string()))?;
+            Some(stream)
+        }
+        _ => None,
+    };
+
     input.play().map_err(|e| e.to_string())?;
     output.play().map_err(|e| e.to_string())?;
+    if let Some(m) = &monitor {
+        m.play().map_err(|e| e.to_string())?;
+    }
     Ok(Running {
         _input: input,
         _output: output,
+        _monitor: monitor,
         input_name: in_name,
         output_name: out_name,
+        monitor_name: mon_name,
         sample_rate,
         input_channel_count: in_ch,
         channels: pick,
@@ -322,7 +437,7 @@ pub fn start(opts: &Options, shared: Arc<Shared>, columns: rtrb::Producer<Column
 
 #[cfg(test)]
 mod tests {
-    use super::{buffer_target, channel_choices, channel_label, choose_rate};
+    use super::{buffer_target, channel_choices, channel_label, choose_rate, intersect_ranges};
 
     #[test]
     fn channel_choices_list_pairs_then_singles() {
@@ -357,6 +472,13 @@ mod tests {
         assert_eq!(choose_rate(Some(48_000), Some(44_100), 44_100, &[(44_100, 48_000)], &[(48_000, 48_000)]), Some(48_000));
         // nothing in common
         assert_eq!(choose_rate(None, Some(16_000), 44_100, &[(44_100, 44_100)], &[(16_000, 16_000)]), None);
+    }
+
+    #[test]
+    fn ranges_intersect_pairwise() {
+        assert_eq!(intersect_ranges(&[(44_100, 96_000)], &[(48_000, 48_000)]), vec![(48_000, 48_000)]);
+        assert_eq!(intersect_ranges(&[(8_000, 16_000), (44_100, 48_000)], &[(40_000, 50_000)]), vec![(44_100, 48_000)]);
+        assert!(intersect_ranges(&[(8_000, 16_000)], &[(44_100, 48_000)]).is_empty());
     }
 
     #[test]

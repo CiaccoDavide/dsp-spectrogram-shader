@@ -250,6 +250,29 @@ The footer has the device pickers and the **ch** channel picker (`1+2`, `3+4`, �
 - Lower **Buffer** until the glitch counter starts climbing, then back off a little.
 - Bluetooth headphones add 150–250 ms of their own, which no software can remove. For playing, use wired headphones or an audio interface.
 - The app restores your last sound when it starts.
+- **monitor** plays the processed sound on a second output, so you can hear yourself while the main output goes elsewhere. `--monitor NAME` sets it on start; the pickers' sample rate must suit all three devices.
+- `--sound NAME` loads a factory or user preset on start, and `--mix 0..1` overrides its dry/wet mix.
+
+#### As a voice changer in a call
+
+Spectromorph can sit between your microphone and Google Meet, Zoom or Teams through a virtual audio device such as [BlackHole 2ch](https://existential.audio/blackhole/) (free, macOS):
+
+```
+mic → Spectromorph → BlackHole 2ch → the call's microphone
+                  ↘ your headphones (monitor, optional)
+```
+
+```sh
+scripts/voice-call.sh "Voice Demon"                      # the default is "Voice Robot"
+MIC="MacBook Pro Microphone" MONITOR="Headphones" scripts/voice-call.sh
+```
+
+1. In the call (Meet: Settings ▸ Audio), set the **microphone to BlackHole 2ch** and the **speakers to your headphones**, so the call's sound doesn't feed back into your mic. Wear headphones.
+2. Keep the **Mix** at 100% (the script does this), or your unprocessed voice goes out too.
+3. Turn off the call's own noise suppression if it eats the effect.
+4. Keep the mic, BlackHole and headphones at the same sample rate (48 kHz) in *Audio MIDI Setup* to avoid a rate switch when the app starts.
+
+The factory presets named **Voice …** are made for this: *Whisper* (only the noise between the partials), *Robot* (a handful of held partials), *Demon* and *Pixie* (stacked copies below and above), *Alien* (a mirrored spectrum) and *Glitch* (short repeats). They are fully wet, with a short decay and a 3 ms pre-delay, so the whole path stays at roughly 40–80 ms. Speech stays understandable, but these are effects, not a natural-sounding pitch shifter.
 
 ### The plugins
 

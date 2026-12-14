@@ -6,6 +6,8 @@
 //! spectromorph_live            # system default devices, pick others in the window
 //! spectromorph_live --list
 //! spectromorph_live --input "MacBook Pro Microphone" --output "JBL" [--sample-rate 44100] [--latency-ms 20] [--period 256]
+//! spectromorph_live --input "MacBook Pro Microphone" --output "BlackHole 2ch" --monitor "Headphones" --sound "Voice Robot" --mix 1
+//!                              # a voice changer for calls: see scripts/voice-call.sh
 //! spectromorph_live --demo guitar --preset Cathedral [--palette Aurora] [--snap 1.5,3] [--mute-first] [--screenshot out.png --after 7]
 //! ```
 
@@ -24,8 +26,8 @@ use std::sync::Arc;
 
 fn usage() -> ! {
     eprintln!(
-        "usage: spectromorph_live [--list] [--input NAME] [--output NAME] [--sample-rate HZ] \
-         [--period FRAMES] [--latency-ms MS]\n\
+        "usage: spectromorph_live [--list] [--input NAME] [--output NAME] [--monitor NAME] [--sample-rate HZ] \
+         [--period FRAMES] [--latency-ms MS] [--sound PRESET] [--mix 0..1]\n\
          \x20      spectromorph_live --demo guitar|synth|drums [--preset NAME] [--palette NAME] [--snap S,S..] \
          [--mute-first] [--add-menu] [--spider-modal granular|freeze] [--showcase NAME] [--card TITLE] [--screenshot PNG] [--after SECONDS]\n\
          Device names can be partial (case-insensitive). Without them, the system defaults are used."
@@ -33,10 +35,20 @@ fn usage() -> ! {
     std::process::exit(2)
 }
 
-/// The device options, the starting Buffer time in ms, and the demo script if any.
-fn parse_args() -> (audio::Options, f32, Option<demo_mode::DemoScript>) {
+/// What to load at start, on top of the last session.
+#[derive(Default)]
+struct Startup {
+    /// A factory or user preset, by name.
+    sound: Option<String>,
+    /// Overrides the preset's dry/wet mix, 0 to 1 (1 for a voice changer: no dry voice leaks out).
+    mix: Option<f32>,
+}
+
+/// The device options, the starting Buffer time in ms, the demo script if any, and what to load.
+fn parse_args() -> (audio::Options, f32, Option<demo_mode::DemoScript>, Startup) {
+    let mut startup = Startup::default();
     let mut demo: Option<demo_mode::DemoScript> = None;
-    let mut o = audio::Options { input: None, output: None, sample_rate: None, period: None, channels: None };
+    let mut o = audio::Options { input: None, output: None, monitor: None, sample_rate: None, period: None, channels: None };
     let mut buffer_ms = 20.0;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -48,6 +60,9 @@ fn parse_args() -> (audio::Options, f32, Option<demo_mode::DemoScript>) {
             }
             "--input" | "-i" => o.input = Some(val()),
             "--output" | "-o" => o.output = Some(val()),
+            "--monitor" | "-m" => o.monitor = Some(val()),
+            "--sound" => startup.sound = Some(val()),
+            "--mix" => startup.mix = Some(val().parse::<f32>().unwrap_or_else(|_| usage()).clamp(0.0, 1.0)),
             "--sample-rate" | "-r" => o.sample_rate = Some(val().parse().unwrap_or_else(|_| usage())),
             "--period" | "-p" => o.period = Some(val().parse().unwrap_or_else(|_| usage())),
             "--latency-ms" => buffer_ms = val().parse().unwrap_or_else(|_| usage()),
@@ -93,7 +108,7 @@ fn parse_args() -> (audio::Options, f32, Option<demo_mode::DemoScript>) {
             d.after = 6.0;
         }
     }
-    (o, buffer_ms, demo)
+    (o, buffer_ms, demo, startup)
 }
 
 struct App {
@@ -113,7 +128,7 @@ struct App {
 }
 
 impl App {
-    fn new(opts: audio::Options, buffer_ms: f32, demo: Option<demo_mode::DemoScript>) -> Self {
+    fn new(opts: audio::Options, buffer_ms: f32, demo: Option<demo_mode::DemoScript>, startup: Startup) -> Self {
         let (_, rx) = rtrb::RingBuffer::new(1);
         let shared = Arc::new(Shared::default());
         shared.buffer_ms.set(buffer_ms);
@@ -136,6 +151,22 @@ impl App {
             started: std::time::Instant::now(),
             screenshot_requested: false,
         };
+        if app.demo.is_none() {
+            if let Some(name) = &startup.sound {
+                match app.gui.presets.find_by_name(name) {
+                    Some(slot) => {
+                        if let Some(p) = app.gui.presets.get(slot).cloned() {
+                            app.shared.load(&p);
+                        }
+                        app.gui.presets.current = Some(slot);
+                    }
+                    None => eprintln!("no preset named '{name}'"),
+                }
+            }
+            if let Some(m) = startup.mix {
+                app.shared.values[specs::index(specs::P::Mix)].set(m);
+            }
+        }
         app.gui.loop_fx = app.shared.chain().uses_loop();
         match app.demo.clone() {
             None => app.restart(),
@@ -184,6 +215,7 @@ impl App {
                 println!("Spectromorph live: {} → {} at {} Hz", r.input_name, r.output_name, r.sample_rate);
                 self.opts.input = Some(r.input_name.clone());
                 self.opts.output = Some(r.output_name.clone());
+                self.opts.monitor = r.monitor_name.clone();
                 self.opts.channels = Some(r.channels);
                 self.running = Some(r);
                 self.error = None;
@@ -203,8 +235,9 @@ impl App {
         let ms = |s: usize| s as f32 * 1000.0 / r.sample_rate as f32;
         let (inp, out) = (sh.input_latency_ms.get(), sh.output_latency_ms.get());
         let buf = ms(sh.target_samples.load(Relaxed));
+        let monitor = r.monitor_name.as_deref().map(|m| format!("   monitor {m}")).unwrap_or_default();
         format!(
-            "{} Hz   dry ≈ {:.0} in + {:.0} buffer + {:.0} out = {:.0} ms   wet +{:.1} ms   dsp {:.0}%   glitches {}   drift {}",
+            "{} Hz{monitor}   dry ≈ {:.0} in + {:.0} buffer + {:.0} out = {:.0} ms   wet +{:.1} ms   dsp {:.0}%   glitches {}   drift {}",
             r.sample_rate,
             inp,
             buf,
@@ -265,6 +298,9 @@ impl ParamAccess for LiveAccess<'_> {
     }
 }
 
+/// The monitor picker's entry for "no monitor".
+const MONITOR_OFF: &str = "off";
+
 /// A device combo box. Returns the newly picked name, if any.
 fn device_combo(ui: &mut egui::Ui, id: &str, label: &str, current: &str, names: &[String]) -> Option<String> {
     ui.label(theme::spaced(label, 9.0, theme::DIM, 1.5));
@@ -290,6 +326,10 @@ impl eframe::App for App {
         let status = self.status_line();
         let cur_in = self.opts.input.clone().unwrap_or_default();
         let cur_out = self.opts.output.clone().unwrap_or_default();
+        let cur_mon = self.opts.monitor.clone().unwrap_or_else(|| MONITOR_OFF.to_string());
+        // "off" first, then every output
+        let monitors: Vec<String> = std::iter::once(MONITOR_OFF.to_string()).chain(self.outputs.iter().cloned()).collect();
+        let mut new_monitor: Option<String> = None;
         let mut new_in = None;
         let mut new_out = None;
         let mut rescan = false;
@@ -303,6 +343,8 @@ impl eframe::App for App {
                 new_in = device_combo(ui, "in-dev", "in", &cur_in, inputs);
                 ui.add_space(8.0);
                 new_out = device_combo(ui, "out-dev", "out", &cur_out, outputs);
+                ui.add_space(8.0);
+                new_monitor = device_combo(ui, "mon-dev", "monitor", &cur_mon, &monitors);
                 if let Some((count, current)) = channels {
                     ui.add_space(6.0);
                     ui.label(theme::spaced("ch", 9.0, theme::DIM, 1.5));
@@ -358,7 +400,7 @@ impl eframe::App for App {
             self.inputs = audio::input_names();
             self.outputs = audio::output_names();
         }
-        if new_in.is_some() || new_out.is_some() || new_channels.is_some() {
+        if new_in.is_some() || new_out.is_some() || new_channels.is_some() || new_monitor.is_some() {
             if let Some(n) = new_in {
                 self.opts.input = Some(n);
                 // a different device has its own channels
@@ -369,6 +411,9 @@ impl eframe::App for App {
             }
             if let Some(n) = new_out {
                 self.opts.output = Some(n);
+            }
+            if let Some(n) = new_monitor {
+                self.opts.monitor = if n == MONITOR_OFF { None } else { Some(n) };
             }
             self.restart();
         }
@@ -406,8 +451,8 @@ fn icon() -> egui::IconData {
 }
 
 fn main() {
-    let (opts, buffer_ms, demo) = parse_args();
-    let app = App::new(opts, buffer_ms, demo);
+    let (opts, buffer_ms, demo, startup) = parse_args();
+    let app = App::new(opts, buffer_ms, demo, startup);
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([spectromorph::EDITOR_SIZE.0 as f32, spectromorph::EDITOR_SIZE.1 as f32 + 40.0])
